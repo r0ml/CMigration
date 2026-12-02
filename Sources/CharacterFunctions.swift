@@ -438,3 +438,26 @@ import Playgrounds
 }
 */
 
+
+/// Compares two byte strings using the collation order of the current locale, as `strcoll(3)` does.
+///
+/// Each string ends at its first NUL byte (if it has one).  In the `C` locale this is a byte-wise
+/// comparison; in other locales (such as `en_US.UTF-8`) the locale's collation rules apply, so the
+/// result can differ from comparing the bytes directly.
+///
+/// - Parameters:
+///   - a: The first string, as bytes.
+///   - b: The second string, as bytes.
+/// - Returns: A negative value if `a` collates before `b`, zero if they collate equally,
+///   or a positive value if `a` collates after `b`.
+public func collate(_ a: [UInt8], _ b: [UInt8]) -> Int {
+  let x = a.prefix { $0 != 0 } + [0]
+  let y = b.prefix { $0 != 0 } + [0]
+  return Int(x.withUnsafeBufferPointer { xb in
+    y.withUnsafeBufferPointer { yb in
+      xb.baseAddress!.withMemoryRebound(to: CChar.self, capacity: xb.count) { xp in
+        yb.baseAddress!.withMemoryRebound(to: CChar.self, capacity: yb.count) { strcoll(xp, $0) }
+      }
+    }
+  })
+}
