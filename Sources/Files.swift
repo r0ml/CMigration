@@ -445,12 +445,14 @@ public func isThere(candidate: String) -> Bool {
 ///
 /// If `filename` contains a `/`, it is returned immediately without searching.
 ///
-/// - Parameter filename: The executable name or absolute path.
+/// - Parameters:
+///   - filename: The executable name or absolute path.
+///   - searchPath: A colon-separated list of directories to search instead of `PATH`.
 /// - Returns: The full path to the executable, or `nil` if not found.
-public func searchPath(for filename: String) -> String? {
+public func searchPath(for filename: String, in searchPath: String? = nil) -> String? {
   var candidate = ""
 
-  let path = Environment["PATH"] ?? _PATH_DEFPATH
+  let path = searchPath ?? Environment["PATH"] ?? _PATH_DEFPATH
 
   if filename.contains("/") {
     return filename
