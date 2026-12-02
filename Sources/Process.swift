@@ -92,6 +92,11 @@ public struct Environment {
       throw POSIXErrno(fn: "unsetenv")
     }
   }
+  
+  public static func changeDirectory(_ p : FilePath) throws(POSIXErrno) {
+    let e = Darwin.chdir(p.string)
+    if e == -1 { throw POSIXErrno(fn: "chdir", reason: p.string) }
+  }
 }
 
 /// Marker protocol for types that can be supplied as standard input to a child process.
