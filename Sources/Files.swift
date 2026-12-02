@@ -332,6 +332,12 @@ public struct POSIXErrno: Error, CustomStringConvertible, CustomDebugStringConve
     self.function = fn
     self.reason = reason
   }
+
+  public init(_ code: Errno, fn: String? = nil, reason: String? = nil) {
+    self.code = code.rawValue
+    self.function = fn
+    self.reason = reason
+  }
   
   /// A human-readable description combining the function name, reason, and `strerror` text.
   public var description : String {
