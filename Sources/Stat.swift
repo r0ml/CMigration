@@ -190,7 +190,7 @@ public struct FileFlags: OptionSet, Sendable, Hashable {
   /// Entitlement required for reading and writing.
   public static let dataVault    = Self(rawValue: 1 << 7)
   /// Item should not be displayed in a GUI.
-  public static let hidden       = Self(rawValue: 1 << 8)
+  public static let hidden       = Self(rawValue: 1 << 15)
 
   // Super-user-changeable flags (SF_*)
   /// File is archived.
