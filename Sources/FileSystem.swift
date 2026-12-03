@@ -109,7 +109,7 @@ public struct FileSystemMetadata {
   public init(for x: String) throws(POSIXErrno) {
     var sfs = statfs()
     let e = statfs(x, &sfs)
-    if (e != 0) { throw POSIXErrno(e) }
+    if (e != 0) { throw POSIXErrno() }
     self.init(from: sfs)
   }
 
@@ -120,7 +120,7 @@ public struct FileSystemMetadata {
   public init(for x : FileDescriptor) throws(POSIXErrno) {
     var sfs = statfs()
     let e = fstatfs(x.rawValue, &sfs)
-    if (e != 0) { throw POSIXErrno(e) }
+    if (e != 0) { throw POSIXErrno() }
     self.init(from: sfs)
   }
 

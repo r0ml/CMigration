@@ -155,14 +155,14 @@ public func fflagstostr( _ flags : FileFlags) -> String? {
 /// Each token is looked up in ``setMapping`` (flags to set) and then ``clrMapping``
 /// (flags to clear).  Returns `nil` if any token is unrecognised.
 ///
-/// - Parameter stringp: A tab-separated list of flag name tokens.
+/// - Parameter stringp: A list of flag name tokens, separated by tabs, spaces or commas (as `strtofflags(3)` does).
 /// - Returns: A tuple `(setp, clrp)` where `setp` is the union of flags to set and
 ///   `clrp` is the union of flags to clear; or `nil` if an unknown token is encountered.
 public func strtofflags(_ stringp : String) -> (FileFlags, FileFlags)? {
   var setp = FileFlags()
   var clrp = FileFlags()
 
-  let ss = stringp.split(separator: "\t", omittingEmptySubsequences: true)
+  let ss = stringp.split(omittingEmptySubsequences: true, whereSeparator: { $0 == "\t" || $0 == " " || $0 == "," })
   for pp in ss {
     let p = String(pp)
     if let i = setMapping[p] {
