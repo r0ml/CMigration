@@ -97,6 +97,18 @@ public struct Environment {
     let e = Darwin.chdir(p.string)
     if e == -1 { throw POSIXErrno(fn: "chdir", reason: p.string) }
   }
+
+  /// The current working directory, as returned by `getcwd(3)`.
+  ///
+  /// - Returns: The absolute path of the current working directory.
+  /// - Throws: ``POSIXErrno`` if `getcwd` fails (for example, if the directory has been removed).
+  public static func currentDirectory() throws(POSIXErrno) -> FilePath {
+    var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+    guard Darwin.getcwd(&buffer, buffer.count) != nil else {
+      throw POSIXErrno(fn: "getcwd")
+    }
+    return FilePath(platformString: buffer)
+  }
 }
 
 /// Marker protocol for types that can be supplied as standard input to a child process.
