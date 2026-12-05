@@ -111,6 +111,15 @@ public extension ShellCommand {
   }
 }
 
+/// Terminates the process with the given exit status, running the C library's exit handlers
+/// (`atexit`, flushing C `stdout`).  Nothing buffered in a ``FileStream`` is written.
+///
+/// - Parameter status: The exit status.
+/// - Returns: Never returns.
+public func exit(_ status : Int) -> Never {
+  Darwin.exit(Int32(truncatingIfNeeded: status))
+}
+
 /// Prints a formatted error message to standard error and exits with the given code.
 ///
 /// The message is prefixed with the program's `basename`.
