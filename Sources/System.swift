@@ -65,6 +65,21 @@ public struct Sysctl {
     else { return r! }
   }
 
+  /// Writes a string value to the kernel via `sysctlbyname` (this normally requires root).
+  ///
+  /// The string is sent without a terminating null byte; the kernel supplies its own.
+  ///
+  /// - Parameters:
+  ///   - name: The dotted MIB name (e.g. `"kern.hostname"`).
+  ///   - value: The new value.
+  /// - Throws: ``POSIXErrno`` if the sysctl call fails.
+  public static func setString(_ name : String, _ value : String) throws(POSIXErrno) {
+    var bytes = Array(value.utf8)
+    if sysctlbyname(name, nil, nil, &bytes, bytes.count) == -1 {
+      throw POSIXErrno(errno, fn: "sysctl: \(name)")
+    }
+  }
+
   /// Reads a fixed-size value of type `T` from the kernel via `sysctlbyname`.
   ///
   /// - Parameter name: The dotted MIB name.
