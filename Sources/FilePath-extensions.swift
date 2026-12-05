@@ -151,6 +151,38 @@ public extension FilePath {
     }
   }
 
+  /// Sets the BSD file flags (`chflags(2)`) on this path.
+  ///
+  /// - Parameters:
+  ///   - f: The complete set of flags to apply (not a delta).
+  ///   - followTargetSymlink: When `false` (default), `lchflags(2)` is used so the symlink
+  ///     itself is changed rather than its target.
+  /// - Throws: ``POSIXErrno`` if the call fails.
+  func setFlags(_ f : FileFlags, followTargetSymlink: Bool = false) throws(POSIXErrno) {
+    let g = followTargetSymlink ? chflags : lchflags
+    if 0 != g(self.string, f.rawValue) {
+      throw POSIXErrno(fn: "setFlags", reason: self.string)
+    }
+  }
+
+  /// Removes the (empty) directory at this path with `rmdir(2)`.  Unlike ``removeTree()`` this does not recurse.
+  ///
+  /// - Throws: ``POSIXErrno`` if `rmdir(2)` fails (`ENOTEMPTY` if the directory has entries).
+  func removeDirectory() throws(POSIXErrno) {
+    if 0 != rmdir(self.string) {
+      throw POSIXErrno(fn: "rmdir", reason: self.string)
+    }
+  }
+
+  /// Removes the non-directory at this path (file, symlink, ...) with `unlink(2)`.
+  ///
+  /// - Throws: ``POSIXErrno`` if `unlink(2)` fails.
+  func removeFile() throws(POSIXErrno) {
+    if 0 != unlink(self.string) {
+      throw POSIXErrno(fn: "unlink", reason: self.string)
+    }
+  }
+
   /// Creates a symbolic link at this path pointing to `target`.
   ///
   /// - Parameter target: The path the symlink should point to.
