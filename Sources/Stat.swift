@@ -34,19 +34,22 @@ public struct DeviceID : Equatable, Hashable {
   public init(_ d : dev_t) { self.rawValue = d }
 }
 
-public struct Inode : Equatable, Hashable {
+public struct Inode : Comparable, Hashable {
   public var rawValue: ino_t
   public init(_ d : ino_t) { self.rawValue = d }
+  public static func < (lhs: Inode, rhs: Inode) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-public struct UserID : Equatable, Hashable {
+public struct UserID : Comparable, Hashable {
   public var rawValue: uid_t
   public init(_ d : uid_t) { self.rawValue = d }
+  public static func < (lhs: UserID, rhs: UserID) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-public struct GroupID : Equatable, Hashable {
+public struct GroupID : Comparable, Hashable {
   public var rawValue: gid_t
   public init(_ d : gid_t) { self.rawValue = d }
+  public static func < (lhs: GroupID, rhs: GroupID) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
 public struct FileMode : Equatable, Hashable {
