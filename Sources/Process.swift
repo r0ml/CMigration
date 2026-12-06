@@ -101,13 +101,19 @@ public struct Environment {
   /// The current working directory, as returned by `getcwd(3)`.
   ///
   /// - Returns: The absolute path of the current working directory.
-  /// - Throws: ``POSIXErrno`` if `getcwd` fails (for example, if the directory has been removed).
+  /// - Throws: ``POSIXErrno`` if `getcwd` fails (for example, if the directory has been removed).  A path of any
+  ///   length is returned.
   public static func currentDirectory() throws(POSIXErrno) -> FilePath {
-    var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
-    guard Darwin.getcwd(&buffer, buffer.count) != nil else {
-      throw POSIXErrno(fn: "getcwd")
+    // a path can be any length: start at `PATH_MAX` and double the buffer while it is too small
+    var size = Int(PATH_MAX)
+    while true {
+      var buffer = [CChar](repeating: 0, count: size)
+      if Darwin.getcwd(&buffer, buffer.count) != nil {
+        return FilePath(platformString: buffer)
+      }
+      guard errno == ERANGE else { throw POSIXErrno(fn: "getcwd") }
+      size *= 2
     }
-    return FilePath(platformString: buffer)
   }
 }
 
