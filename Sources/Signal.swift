@@ -32,6 +32,32 @@ public struct Signal: Hashable, Sendable {
 
   /// `SIGTERM`, the signal `kill(1)` sends unless told otherwise.
   public static let terminate = Signal(SIGTERM)
+  /// `SIGINT`, sent by the terminal's interrupt character.
+  public static let interrupt = Signal(SIGINT)
+  /// `SIGQUIT`, sent by the terminal's quit character.
+  public static let quit = Signal(SIGQUIT)
+  /// `SIGHUP`, sent when the terminal goes away.
+  public static let hangUp = Signal(SIGHUP)
+
+  /// What a process does when it gets a signal.
+  public enum Action {
+    /// The system's default action for the signal.
+    case `default`
+    /// Ignore the signal.  (This is inherited by the programs the process starts; a handler is not.)
+    case ignore
+    /// Call this function, on whichever thread the system picks.  It should do little: only a few
+    /// operations are safe in a signal handler.
+    case handler(@convention(c) (Int32) -> Void)
+  }
+
+  /// Sets what this process does when this signal arrives (`signal(3)`).
+  public func install(_ action: Action) {
+    switch action {
+    case .default: _ = Darwin.signal(number, SIG_DFL)
+    case .ignore: _ = Darwin.signal(number, SIG_IGN)
+    case .handler(let h): _ = Darwin.signal(number, h)
+    }
+  }
 
   /// Sends this signal to a process (`kill(2)`).
   ///

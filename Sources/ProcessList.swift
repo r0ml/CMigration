@@ -90,19 +90,3 @@ public func listProcesses(_ selection: ProcessSelection = .all) throws(POSIXErrn
 
 /// The process ID of the calling process.
 public var processId : Int32 { getpid() }
-
-/// Reads the decimal number at the start of `s` the way `strtoul(3)` does: optional white space, an optional sign
-/// (a minus sign negates the value modulo 2^64), then digits.  The whole string has to be used.
-///
-/// - Returns: The value (the largest `UInt` if it is too big), or `nil` if `s` isn't such a number.
-public func parseUnsignedDecimal(_ s: String) -> UInt? {
-  var rest = Substring(s).drop { $0 == " " || ("\t"..."\r").contains($0) }
-  var negative = false
-  if let first = rest.first, first == "+" || first == "-" {
-    negative = first == "-"
-    rest = rest.dropFirst()
-  }
-  guard !rest.isEmpty, rest.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
-  let magnitude = UInt(rest) ?? UInt.max
-  return negative ? 0 &- magnitude : magnitude
-}
