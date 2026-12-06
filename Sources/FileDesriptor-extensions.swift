@@ -321,3 +321,10 @@ extension FileDescriptor: @retroactive TextOutputStream {
     let _ = try? self.writeAll( Array(string.utf8) )
   }
 }
+
+public extension FileDescriptor {
+  /// Whether this descriptor refers to a terminal (`isatty(3)`).
+  var isTerminal: Bool {
+    isatty(rawValue) != 0
+  }
+}
