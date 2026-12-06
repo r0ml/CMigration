@@ -17,6 +17,14 @@ public struct Passwd {
   public var shell : String
   /// The user's full name (GECOS field).
   public var fullname : String
+  /// The encrypted password field (usually `*` or `********`).
+  public var password : String = ""
+  /// The user's login class.
+  public var loginClass : String = ""
+  /// The time a password change is due (`pw_change`), in seconds since the epoch; 0 if never.
+  public var passwordChangeTime : Int = 0
+  /// The time the account expires (`pw_expire`), in seconds since the epoch; 0 if never.
+  public var expiration : Int = 0
 }
 
 /// Looks up the `passwd` entry for the given username using `getpwnam_r(3)`.
@@ -42,6 +50,10 @@ public func getPasswd(for username: String) -> Passwd? {
                    home: String(cString: pwd.pw_dir),
                    shell: String(cString: pwd.pw_shell),
                    fullname: String(cString: pwd.pw_gecos),
+                   password: String(cString: pwd.pw_passwd),
+                   loginClass: String(cString: pwd.pw_class),
+                   passwordChangeTime: Int(pwd.pw_change),
+                   expiration: Int(pwd.pw_expire)
     )
     return p
   }
@@ -69,6 +81,10 @@ public func getPasswd(of userid: Int) -> Passwd? {
                  home: String(cString: pwd.pw_dir),
                  shell: String(cString: pwd.pw_shell),
                  fullname: String(cString: pwd.pw_gecos),
+                 password: String(cString: pwd.pw_passwd),
+                 loginClass: String(cString: pwd.pw_class),
+                 passwordChangeTime: Int(pwd.pw_change),
+                 expiration: Int(pwd.pw_expire)
   )
   return p
 }
@@ -159,5 +175,40 @@ public func getGroupEntry(for groupname: String) -> GroupEntry? {
                        members: members
     )
     return p
+  }
+}
+
+/// The supplementary group IDs of the calling process, as `getgroups(2)` reports them.
+///
+/// - Returns: The group IDs (empty if there are none or the call fails).
+public func getGroups() -> [Int] {
+  let count = getgroups(0, nil)
+  guard count > 0 else { return [] }
+  var buffer = [gid_t](repeating: 0, count: Int(count))
+  let got = getgroups(count, &buffer)
+  guard got >= 0 else { return [] }
+  return buffer.prefix(Int(got)).map { Int($0) }
+}
+
+/// The group IDs that `getgrouplist(3)` reports for the user `name`, whose own (primary) group is `baseGroup`.
+///
+/// The buffer is grown until the whole list fits.
+///
+/// - Parameters:
+///   - name: The user name.
+///   - baseGroup: The user's primary group ID, which is always included.
+/// - Returns: The group IDs, in the order `getgrouplist(3)` returns them (empty on failure).
+public func getGroupList(for name: String, baseGroup: Int) -> [Int] {
+  var capacity = 64
+  while true {
+    var buf = [Int32](repeating: 0, count: capacity)
+    var n = Int32(capacity)
+    if getgrouplist(name, Int32(truncatingIfNeeded: baseGroup), &buf, &n) >= 0 {
+      return buf.prefix(Int(n)).map { Int(UInt32(bitPattern: $0)) }
+    }
+    if capacity >= 1 << 20 {
+      return []
+    }
+    capacity *= 2
   }
 }
