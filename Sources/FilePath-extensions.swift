@@ -165,6 +165,18 @@ public extension FilePath {
     }
   }
 
+  /// Creates the single directory at this path with `mkdir(2)`; unlike ``createDirectory(_:)`` it makes no
+  /// intermediate directories and fails (with `EEXIST`) if the path already exists, so a successful call means this
+  /// call created it.
+  ///
+  /// - Parameter permissions: The mode of the new directory (before the umask).
+  /// - Throws: ``POSIXErrno`` if `mkdir(2)` fails.
+  func makeDirectory(_ permissions : FilePermissions) throws(POSIXErrno) {
+    if 0 != mkdir(self.string, permissions.rawValue) {
+      throw POSIXErrno(fn: "mkdir", reason: self.string)
+    }
+  }
+
   /// Removes the (empty) directory at this path with `rmdir(2)`.  Unlike ``removeTree()`` this does not recurse.
   ///
   /// - Throws: ``POSIXErrno`` if `rmdir(2)` fails (`ENOTEMPTY` if the directory has entries).

@@ -14,6 +14,16 @@ public func getShell() -> String {
   return tmpShell ?? _PATH_BSHELL
 }
 
+/// The per-user temporary directory (`_CS_DARWIN_USER_TEMP_DIR`, under `/var/folders`), which ends with a slash;
+/// `nil` if the system doesn't have one.
+public var userTemporaryDirectory: String? {
+  var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+  if confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) == 0 {
+    return nil
+  }
+  return String(cString: buffer)
+}
+
 /// A namespace for POSIX `sysconf(3)` wrappers that query system configuration limits.
 public struct Sysconf {
   /// The maximum number of bytes that may be passed to `execve(2)` as arguments.
