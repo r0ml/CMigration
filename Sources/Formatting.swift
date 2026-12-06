@@ -36,59 +36,234 @@ public extension String {
     return self + String(repeating: withPad, count: paddingNeeded)
   }
 
-  /// Formats a single string argument using a C-style `printf` format.
+  /// Formats `args` with this string as a C-style `printf` format, treating the format and the text it produces as
+  /// Unicode characters rather than bytes.
   ///
-  /// This overload avoids the overhead of a variadic `va_list` when exactly one
-  /// `String` argument is needed.
+  /// Literal text, `%c`, and `%s` work on characters: text in the format is copied as it is, `%c` takes a Unicode
+  /// scalar value (so `200` gives `È`, and a value that isn't a scalar gives U+FFFD), and the width and precision of
+  /// `%c` and `%s` count Unicode scalars, not bytes.  Every other conversion (`d i u o x X f F e E g G a A`, and the
+  /// BSD synonyms `D U O`) is done by the C library, so numbers come out exactly as `printf(3)` writes them, locale
+  /// included.  `%p` writes `0x` and the hexadecimal value, and `*` widths and precisions take an argument as usual, and the length modifiers
+  /// (`hh h l ll j z t q L`) say how much of an integer argument is used.
   ///
-  /// - Parameters:
-  ///   - format: A `printf`-style format string with a single `%s` specifier.
-  ///   - args: The string argument.
+  /// A conversion that doesn't exist (including `%n`) is copied to the output as it was written, and an argument that
+  /// is missing, or of the wrong kind, is taken as zero (or empty for `%s`).
+  ///
+  /// - Parameter args: The values, matching the conversions in order.
   /// - Returns: The formatted string.
   func cFormat(_ args : CVarArg...) -> String {
     return self.cFormat(args)
   }
 
-  /// Formats a string using a C-style `printf` format and a variadic argument list.
-  ///
-  /// The output is decoded as ISO Latin-1 to preserve non-ASCII byte values.
-  ///
-  /// - Parameters:
-  ///   - format: A `printf`-style format string.
-  ///   - args: Zero or more `CVarArg` values matching the format specifiers.
-  /// - Returns: The formatted string.
+  /// See ``cFormat(_:)-swift.method``; this form takes the arguments as an array.
   func cFormat(_ args : [CVarArg]) -> String {
-    return self.cFormat(erasing: args.map { $0 as Any })
-  }
+    var out = ""
+    let chars = Array(self.unicodeScalars)
+    let n = chars.count
+    var i = 0
+    var argIndex = 0
+    func nextArg() -> CVarArg? {
+      defer { argIndex += 1 }
+      return argIndex < args.count ? args[argIndex] : nil
+    }
+    func digits() -> Int {
+      var v = 0
+      while i < n, chars[i].value >= 48, chars[i].value <= 57 {
+        let d = Int(chars[i].value) - 48
+        v = v > (Int.max - 9) / 10 ? v : v * 10 + d
+        i += 1
+      }
+      return v
+    }
 
-  /// Formats using an array of `Any` so that `String` arguments can be detected
-  /// with a plain dynamic cast rather than downcasting through the `any CVarArg`
-  /// existential, which the compiler cannot prove succeeds for `String`.
-  private func cFormat(erasing args : [Any]) -> String {
-    for (i,a) in args.enumerated() {
-      if let s = a as? String {
-        return s.withCString {
-          let newa = args[0..<i] + [$0 as Any] + args[(i+1)...]
-          return self.cFormat(erasing: Array(newa))
+    while i < n {
+      let c = chars[i]
+      if c != "%" {
+        out.unicodeScalars.append(c)
+        i += 1
+        continue
+      }
+      let start = i
+      i += 1
+
+      var flags = ""
+      while i < n, "-+ #0'".unicodeScalars.contains(chars[i]) {
+        flags.unicodeScalars.append(chars[i])
+        i += 1
+      }
+
+      var width: Int? = nil
+      if i < n, chars[i] == "*" {
+        i += 1
+        let w = Int(clamping: integerValue(nextArg()))
+        if w < 0 { flags += "-"; width = w == Int.min ? Int.max : -w } else { width = w }
+      } else if i < n, chars[i].value >= 49, chars[i].value <= 57 {
+        width = digits()
+      }
+
+      var precision: Int? = nil
+      if i < n, chars[i] == "." {
+        i += 1
+        if i < n, chars[i] == "*" {
+          i += 1
+          let p = Int(clamping: integerValue(nextArg()))
+          precision = p < 0 ? nil : p
+        } else {
+          precision = digits()
         }
       }
-    }
 
-    let cArgs = args.map { $0 as! CVarArg }
-    let bufferSize = withVaList(cArgs) { vaList in
-      1+Int(vsnprintf(nil, 0, self, vaList))
-    }
-    return withUnsafeTemporaryAllocation(of: UInt8.self, capacity: bufferSize) { ptr in
-      let n = withVaList(cArgs) { vaPtr in
-        vsnprintf(ptr.baseAddress, bufferSize, self, vaPtr)
+      var length = ""
+      while i < n, "hlLjztq".unicodeScalars.contains(chars[i]) {
+        length.unicodeScalars.append(chars[i])
+        i += 1
       }
-      let pp = UnsafeBufferPointer(start: ptr.baseAddress!, count: Int(n) )
-      // Latin-1 -> UTF8 can never fail: every byte 0-255 maps to a valid scalar.
-      // vsnprintf's output is raw bytes with no encoding of its own (e.g. %c on an
-      // arbitrary arithmetic value), so decoding via the process locale (which may
-      // reject byte sequences that aren't valid UTF-8) is wrong here.
-      return try! IEncoding.latin1.toString(Array(pp))
+
+      guard i < n else {
+        // a lone "%..." at the end of the format
+        out.unicodeScalars.append(contentsOf: chars[start..<n])
+        break
+      }
+      var conv = chars[i]
+      i += 1
+
+      // the BSD synonyms for the long conversions
+      switch conv {
+      case "D": conv = "d"; length = "l"
+      case "U": conv = "u"; length = "l"
+      case "O": conv = "o"; length = "l"
+      case "C": conv = "c"
+      case "S": conv = "s"
+      default: break
+      }
+
+      /// the flags, width and precision as a C specification
+      func spec(_ lengthModifier: String, _ conversion: Unicode.Scalar) -> String {
+        var s = "%" + flags
+        if let width { s += String(width) }
+        if let precision { s += "." + String(precision) }
+        return s + lengthModifier + String(conversion)
+      }
+
+      switch conv {
+      case "%":
+        out += "%"
+
+      case "d", "i":
+        var v = integerValue(nextArg())
+        switch length {
+        case "hh": v = Int64(Int8(truncatingIfNeeded: v))
+        case "h": v = Int64(Int16(truncatingIfNeeded: v))
+        case "": v = Int64(Int32(truncatingIfNeeded: v))
+        default: break
+        }
+        out += libcFormatted(spec("ll", "d"), v)
+
+      case "u", "o", "x", "X":
+        var v = UInt64(bitPattern: integerValue(nextArg()))
+        switch length {
+        case "hh": v = UInt64(UInt8(truncatingIfNeeded: v))
+        case "h": v = UInt64(UInt16(truncatingIfNeeded: v))
+        case "": v = UInt64(UInt32(truncatingIfNeeded: v))
+        default: break
+        }
+        out += libcFormatted(spec("ll", conv), v)
+
+      case "f", "F", "e", "E", "g", "G", "a", "A":
+        out += libcFormatted(spec("", conv), floatingValue(nextArg()))
+
+      case "p":
+        // the C library writes a pointer as 0x and its value in hexadecimal
+        let bits = UInt64(bitPattern: integerValue(nextArg()))
+        out += paddedToWidth("0x" + String(bits, radix: 16), width: width, left: flags.contains("-"))
+
+      case "c":
+        let a = nextArg()
+        let text: String
+        if let ch = a as? Character {
+          text = String(ch)
+        } else {
+          let v = integerValue(a)
+          text = String(Unicode.Scalar(UInt32(truncatingIfNeeded: v)).map { Character($0) } ?? "\u{FFFD}")
+        }
+        out += paddedToWidth(text, width: width, left: flags.contains("-"))
+
+      case "s":
+        var text = stringValue(nextArg())
+        if let precision, text.unicodeScalars.count > precision {
+          text = String(String.UnicodeScalarView(text.unicodeScalars.prefix(precision)))
+        }
+        out += paddedToWidth(text, width: width, left: flags.contains("-"))
+
+      default:
+        // not a conversion this knows: leave it as written
+        out.unicodeScalars.append(contentsOf: chars[start..<i])
+      }
     }
+    return out
+  }
+}
+
+
+/// `text` padded with spaces to `width` Unicode scalars.
+private func paddedToWidth(_ text: String, width: Int?, left: Bool) -> String {
+  guard let width, text.unicodeScalars.count < width else { return text }
+  let pad = String(repeating: " ", count: width - text.unicodeScalars.count)
+  return left ? text + pad : pad + text
+}
+
+/// An integer argument, whatever its type (0 if it isn't one).
+private func integerValue(_ a: CVarArg?) -> Int64 {
+  switch a {
+  case let v as Int: return Int64(v)
+  case let v as Int32: return Int64(v)
+  case let v as Int64: return v
+  case let v as UInt: return Int64(bitPattern: UInt64(v))
+  case let v as UInt32: return Int64(v)
+  case let v as UInt64: return Int64(bitPattern: v)
+  case let v as Int16: return Int64(v)
+  case let v as UInt16: return Int64(v)
+  case let v as Int8: return Int64(v)
+  case let v as UInt8: return Int64(v)
+  case let v as Bool: return v ? 1 : 0
+  case let v as Character: return Int64(v.unicodeScalars.first?.value ?? 0)
+  case let v as Unicode.Scalar: return Int64(v.value)
+  case let v as UnsafeRawPointer: return Int64(Int(bitPattern: v))
+  case let v as UnsafeMutableRawPointer: return Int64(Int(bitPattern: v))
+  default: return 0
+  }
+}
+
+/// A floating point argument (0 if it isn't one).
+private func floatingValue(_ a: CVarArg?) -> Double {
+  switch a {
+  case let v as Double: return v
+  case let v as Float: return Double(v)
+  default: return 0
+  }
+}
+
+/// A string argument: a Swift string, or a C string (empty if it isn't one).
+private func stringValue(_ a: CVarArg?) -> String {
+  switch a {
+  case let v as String: return v
+  case let v as Substring: return String(v)
+  case let v as Character: return String(v)
+  case let v as UnsafePointer<CChar>: return String(cString: v)
+  case let v as UnsafeMutablePointer<CChar>: return String(cString: v)
+  case let v as UnsafePointer<UInt8>: return String(cString: v)
+  case let v as UnsafeMutablePointer<UInt8>: return String(cString: v)
+  default: return ""
+  }
+}
+
+/// One conversion done by the C library (the output is always ASCII).
+private func libcFormatted(_ spec: String, _ arg: CVarArg) -> String {
+  let size = withVaList([arg]) { 1 + Int(vsnprintf(nil, 0, spec, $0)) }
+  guard size > 1 else { return "" }
+  return withUnsafeTemporaryAllocation(of: CChar.self, capacity: size) { buffer in
+    _ = withVaList([arg]) { vsnprintf(buffer.baseAddress, size, spec, $0) }
+    return String(cString: buffer.baseAddress!)
   }
 }
 
