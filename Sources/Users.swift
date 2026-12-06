@@ -92,8 +92,8 @@ public func getPasswd(of userid: Int) -> Passwd? {
 /// The real user ID of the calling process.
 public var userId : Int { Int(getuid()) }
 
-/// The login name of the calling process's user.
-public var userName : String { String(cString: getlogin()) }
+/// The login name of the calling process's session (`getlogin(3)`), or `nil` if the process isn't part of one.
+public var userName : String? { getlogin().map { String(cString: $0) } }
 
 /// The real group ID of the calling process.
 public var groupId : Int { Int(getgid()) }
