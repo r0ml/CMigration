@@ -43,12 +43,16 @@ public struct Inode : Comparable, Hashable {
 public struct UserID : Comparable, Hashable {
   public var rawValue: uid_t
   public init(_ d : uid_t) { self.rawValue = d }
+  /// The effective user ID of this process (`geteuid(2)`).
+  public static var effective: UserID { UserID(geteuid()) }
   public static func < (lhs: UserID, rhs: UserID) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
 public struct GroupID : Comparable, Hashable {
   public var rawValue: gid_t
   public init(_ d : gid_t) { self.rawValue = d }
+  /// The effective group ID of this process (`getegid(2)`).
+  public static var effective: GroupID { GroupID(getegid()) }
   public static func < (lhs: GroupID, rhs: GroupID) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 

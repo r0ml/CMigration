@@ -4,6 +4,19 @@
 import System
 import Darwin
 
+/// The kinds of access to a file that can be checked for with ``FilePath/isAccessible(_:usingEffectiveIDs:)``.
+public struct AccessMode: OptionSet, Sendable {
+  public let rawValue: Int32
+  public init(rawValue: Int32) { self.rawValue = rawValue }
+
+  /// The file can be read.
+  public static let read = AccessMode(rawValue: R_OK)
+  /// The file can be written.
+  public static let write = AccessMode(rawValue: W_OK)
+  /// The file can be executed (or, for a directory, searched).
+  public static let execute = AccessMode(rawValue: X_OK)
+}
+
 public extension FilePath {
   
   #if !canImport(FoundationModels)
@@ -11,6 +24,16 @@ public extension FilePath {
     return Stat(for: self, followTargetSymlink: followTargetSymlink)
   }
   #endif
+
+  /// Whether this process can get at the file in the ways given (`faccessat(2)`); with none given, whether it exists.
+  ///
+  /// - Parameters:
+  ///   - mode: The access to check for.
+  ///   - usingEffectiveIDs: Check with the effective user and group IDs (as the system does when the process opens the
+  ///     file), not the real ones.
+  func isAccessible(_ mode: AccessMode = [], usingEffectiveIDs: Bool = true) -> Bool {
+    faccessat(AT_FDCWD, self.string, mode.rawValue, usingEffectiveIDs ? AT_EACCESS : 0) == 0
+  }
 
   /// Returns `true` if the path refers to a regular file (not following symlinks).
   ///
