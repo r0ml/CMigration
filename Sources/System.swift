@@ -24,6 +24,17 @@ public var userTemporaryDirectory: String? {
   return String(cString: buffer)
 }
 
+/// The path that finds all the standard utilities (`_CS_PATH`; for example `/usr/bin:/bin:/usr/sbin:/sbin`).
+///
+/// - Throws: ``POSIXErrno`` if the system can't say.
+public func standardPath() throws(POSIXErrno) -> String {
+  let length = confstr(_CS_PATH, nil, 0)
+  guard length > 0 else { throw POSIXErrno(fn: "confstr") }
+  var buffer = [CChar](repeating: 0, count: length)
+  guard confstr(_CS_PATH, &buffer, length) > 0 else { throw POSIXErrno(fn: "confstr") }
+  return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+}
+
 /// A namespace for POSIX `sysconf(3)` wrappers that query system configuration limits.
 public struct Sysconf {
   /// The maximum number of bytes that may be passed to `execve(2)` as arguments.
