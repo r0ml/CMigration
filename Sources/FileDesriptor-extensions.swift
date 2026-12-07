@@ -4,6 +4,11 @@
 import System
 import Darwin
 
+public extension FileDescriptor.OpenOptions {
+  /// Writes are complete (the data is on the disk) when `write(2)` returns: `O_SYNC`.
+  static var sync: FileDescriptor.OpenOptions { FileDescriptor.OpenOptions(rawValue: O_SYNC) }
+}
+
 // FIXME: System has added support for Stat
 public extension FileDescriptor {
   /// Returns `true` if this file descriptor refers to a regular file.

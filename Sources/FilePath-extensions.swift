@@ -214,13 +214,22 @@ public extension FilePath {
   /// - Throws: ``POSIXErrno`` if `linkat(2)` fails.
   func createHardLink(to target: FilePath) throws(POSIXErrno) {
     do {
-      let fds = try FileDescriptor.open(self.removingLastComponent().string, .readOnly, options: .directory)
-      let fdt = try FileDescriptor.open(target.removingLastComponent().string, .readOnly, options: .directory)
+      // a name without a directory is in the working directory
+      let fromDirectory = target.removingLastComponent().string
+      let toDirectory = self.removingLastComponent().string
+      let fds = try FileDescriptor.open(toDirectory.isEmpty ? "." : toDirectory, .readOnly, options: .directory)
+      let fdt = try FileDescriptor.open(fromDirectory.isEmpty ? "." : fromDirectory, .readOnly, options: .directory)
+      defer {
+        try? fds.close()
+        try? fdt.close()
+      }
       let tc = target.lastComponent
       let fc = self.lastComponent
       if 0 != Darwin.linkat(fdt.rawValue, tc?.string ?? "", fds.rawValue, fc?.string ?? "", Darwin.AT_SYMLINK_NOFOLLOW_ANY) {
         throw POSIXErrno(fn: "linkat")
       }
+    } catch(let e as POSIXErrno) {
+      throw e
     } catch(let e as Errno) {
       throw POSIXErrno(e.rawValue, fn: "linkat")
     } catch(let e) {
