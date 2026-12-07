@@ -151,3 +151,32 @@ public func waitUntilReady(reading: [FileDescriptor], writing: [FileDescriptor],
   return (reading.filter { __darwin_fd_isset($0.rawValue, &readSet) != 0 },
           writing.filter { __darwin_fd_isset($0.rawValue, &writeSet) != 0 })
 }
+
+/// Waits for any child process to end (`waitpid(-1, …)`), and says which one and how it ended.
+///
+/// - Parameter block: Wait until one ends; if `false`, only look.
+/// - Returns: The process ID and the raw status word (see ``waitForChild(_:)``), or `nil` if `block` is `false` and
+///   no child has ended.
+/// - Throws: ``POSIXErrno`` with `ECHILD` if there are no children to wait for.
+public func waitForAnyChild(block: Bool = true) throws(POSIXErrno) -> (pid: Int32, status: Int32)? {
+  var status: Int32 = 0
+  while true {
+    let pid = waitpid(-1, &status, block ? 0 : WNOHANG)
+    if pid > 0 { return (pid, status) }
+    if pid == 0 { return nil }
+    if errno != EINTR {
+      throw POSIXErrno(errno, fn: "waitpid")
+    }
+  }
+}
+
+/// The most processes this user may have (the soft limit, `RLIMIT_NPROC`).
+///
+/// - Throws: ``POSIXErrno`` if the limit can't be had.
+public func processLimit() throws(POSIXErrno) -> UInt64 {
+  var limit = rlimit()
+  if getrlimit(RLIMIT_NPROC, &limit) != 0 {
+    throw POSIXErrno(errno, fn: "getrlimit")
+  }
+  return UInt64(limit.rlim_cur)
+}
