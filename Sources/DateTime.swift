@@ -8,7 +8,7 @@ import Darwin
 /// `DateTime` is a lightweight, `Comparable` value type that wraps the POSIX `timespec`
 /// structure.  It is used throughout CMigration wherever file timestamps or elapsed
 /// time measurements are needed.
-public struct DateTime : Comparable {
+public struct DateTime : Comparable, Sendable {
   /// Returns `true` when `lhs` represents a point in time strictly before `rhs`.
   public static func < (lhs: DateTime, rhs: DateTime) -> Bool {
     if lhs.secs < rhs.secs { return true }
