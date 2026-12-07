@@ -479,6 +479,8 @@ public actor DarwinProcess {
 
           openedStdinFDToCloseInParent?.setCloexec( )
           stdinWriteFDForParent?.setCloexec()
+          // a command that doesn't read all of its input is not an error, and must not kill this process
+          stdinWriteFDForParent?.setNoSigPipe()
 
           // Wire child's stdio
           try addDup2AndClose(&actions, from: openedStdinFDToCloseInParent!.rawValue, to: STDIN_FILENO,  closeSourceInChild: true)
@@ -700,22 +702,22 @@ public actor DarwinProcess {
         case is String:
           let s = withStdin as! String
           feederTask = Task.detached {defer { try? w.close() }
-            try w.writeAllBytes(Array(s.utf8))
+            try DarwinProcess.feed(w, Array(s.utf8))
           }
 
         case is Substring:
           let s = String(withStdin as! Substring)
-          feederTask = Task.detached { defer { try? w.close() }; try w.writeAllBytes(Array(s.utf8) ) }
+          feederTask = Task.detached { defer { try? w.close() }; try DarwinProcess.feed(w, Array(s.utf8)) }
         case is [UInt8]:
           let b = withStdin as! [UInt8]
-          feederTask = Task.detached { defer { try? w.close() }; try w.writeAllBytes(b) }
+          feederTask = Task.detached { defer { try? w.close() }; try DarwinProcess.feed(w, b) }
         case is AsyncStream<[UInt8]>:
           let stream = withStdin as! AsyncStream<[UInt8]>
           feederTask = Task.detached {
             defer { try? w.close() }
             for await chunk in stream {
               if Task.isCancelled { throw CancellationError() }
-              try w.writeAllBytes(chunk)
+              if try !DarwinProcess.feed(w, chunk) { break }
             }
           }
         default: break
@@ -723,6 +725,20 @@ public actor DarwinProcess {
     }
 
     return pid
+  }
+
+  /// Writes `bytes` to a process's standard input.  A process that has stopped reading (it has exited, or it
+  /// closed its input) is not an error.
+  ///
+  /// - Returns: `false` if the process was no longer reading.
+  @discardableResult
+  static func feed(_ w: FileDescriptor, _ bytes: [UInt8]) throws -> Bool {
+    do {
+      try w.writeAllBytes(bytes)
+      return true
+    } catch let e as Errno where e == .brokenPipe {
+      return false
+    }
   }
 
   /// Convenience: launches the process with variadic arguments and immediately awaits the result.

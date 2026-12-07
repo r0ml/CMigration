@@ -305,6 +305,12 @@ public extension FileDescriptor {
     }
   }
 
+  /// Makes a write to this descriptor, when nothing is reading the other end, fail with `EPIPE` and not raise
+  /// `SIGPIPE`.
+  func setNoSigPipe() {
+    _ = fcntl(self.rawValue, F_SETNOSIGPIPE, 1)
+  }
+
   /// Sets the close-on-exec flag (`FD_CLOEXEC`) on this file descriptor.
   func setCloexec() {
     let flags = Darwin.fcntl(self.rawValue, F_GETFD)
