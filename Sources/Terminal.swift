@@ -3,8 +3,74 @@
 import Darwin
 import System
 
-/// The request that asks a terminal for its size (`TIOCGWINSZ`).
-private let windowSizeRequest: UInt = 0x4008_7468
+/// The request that asks a terminal for its size (`TIOCGWINSZ`), and the one that sets it (`TIOCSWINSZ`).
+private let getWindowSizeRequest: UInt = 0x4008_7468
+private let setWindowSizeRequest: UInt = 0x8008_7467
+
+/// The size of a terminal: in character cells, and (where the terminal says) in pixels.
+public struct TerminalSize: Equatable, Sendable {
+  public var rows: Int
+  public var columns: Int
+  public var pixelWidth: Int
+  public var pixelHeight: Int
+
+  public init(rows: Int, columns: Int, pixelWidth: Int = 0, pixelHeight: Int = 0) {
+    self.rows = rows
+    self.columns = columns
+    self.pixelWidth = pixelWidth
+    self.pixelHeight = pixelHeight
+  }
+}
+
+/// How a terminal is set up (`termios(4)`): what the characters typed do, and what is shown.
+public struct TerminalAttributes: Sendable {
+  var value: termios
+
+  /// Whether what is typed is shown (`ECHO`).
+  public var echo: Bool {
+    get { value.c_lflag & tcflag_t(ECHO) != 0 }
+    set {
+      if newValue { value.c_lflag |= tcflag_t(ECHO) } else { value.c_lflag &= ~tcflag_t(ECHO) }
+    }
+  }
+
+  /// Whether input is taken a line at a time, with line editing (`ICANON`).
+  public var canonicalInput: Bool { value.c_lflag & tcflag_t(ICANON) != 0 }
+
+  /// Whether the interrupt, quit and suspend characters send signals (`ISIG`).
+  public var signals: Bool {
+    get { value.c_lflag & tcflag_t(ISIG) != 0 }
+    set {
+      if newValue { value.c_lflag |= tcflag_t(ISIG) } else { value.c_lflag &= ~tcflag_t(ISIG) }
+    }
+  }
+
+  /// The character that ends the input (`VEOF`, control-D as a rule).
+  public var endOfFileCharacter: UInt8 { value.c_cc.0 }
+
+  /// Makes the terminal raw: no processing of input or output (`cfmakeraw(3)`).
+  public mutating func makeRaw() {
+    cfmakeraw(&value)
+  }
+}
+
+/// When a change to a terminal's attributes takes effect.
+public enum TerminalChange {
+  /// At once (`TCSANOW`).
+  case now
+  /// After what has been written has been sent (`TCSADRAIN`).
+  case afterOutput
+  /// After what has been written has been sent, and what has been received but not read is thrown away (`TCSAFLUSH`).
+  case afterOutputDiscardingInput
+
+  var request: Int32 {
+    switch self {
+    case .now: return TCSANOW
+    case .afterOutput: return TCSADRAIN
+    case .afterOutputDiscardingInput: return TCSAFLUSH
+    }
+  }
+}
 
 public extension FileDescriptor {
 
@@ -14,11 +80,79 @@ public extension FileDescriptor {
     ttyname(rawValue).map { String(cString: $0) }
   }
 
-  /// The size of the terminal this descriptor is open on, in character cells, or `nil` if it isn't a terminal
-  /// (`ioctl(TIOCGWINSZ)`).  A terminal that doesn't know its size reports zero columns and rows.
-  var terminalSize: (rows: Int, columns: Int)? {
+  /// The size of the terminal this descriptor is open on, or `nil` if it isn't a terminal (`ioctl(TIOCGWINSZ)`).  A
+  /// terminal that doesn't know its size reports zero columns and rows.
+  var terminalSize: TerminalSize? {
     var size = winsize()
-    guard ioctl(rawValue, windowSizeRequest, &size) != -1 else { return nil }
-    return (Int(size.ws_row), Int(size.ws_col))
+    guard ioctl(rawValue, getWindowSizeRequest, &size) != -1 else { return nil }
+    return TerminalSize(rows: Int(size.ws_row), columns: Int(size.ws_col),
+                        pixelWidth: Int(size.ws_xpixel), pixelHeight: Int(size.ws_ypixel))
+  }
+
+  /// Sets the size of the terminal this descriptor is open on (`ioctl(TIOCSWINSZ)`).
+  func setTerminalSize(_ size: TerminalSize) throws(POSIXErrno) {
+    var ws = winsize(ws_row: UInt16(truncatingIfNeeded: size.rows), ws_col: UInt16(truncatingIfNeeded: size.columns),
+                     ws_xpixel: UInt16(truncatingIfNeeded: size.pixelWidth),
+                     ws_ypixel: UInt16(truncatingIfNeeded: size.pixelHeight))
+    if ioctl(rawValue, setWindowSizeRequest, &ws) == -1 {
+      throw POSIXErrno(errno, fn: "ioctl(TIOCSWINSZ)")
+    }
+  }
+
+  /// How the terminal this descriptor is open on is set up (`tcgetattr(3)`).
+  ///
+  /// - Throws: ``POSIXErrno`` (`ENOTTY` if the descriptor isn't a terminal).
+  func terminalAttributes() throws(POSIXErrno) -> TerminalAttributes {
+    var attributes = termios()
+    if tcgetattr(rawValue, &attributes) == -1 {
+      throw POSIXErrno(errno, fn: "tcgetattr")
+    }
+    return TerminalAttributes(value: attributes)
+  }
+
+  /// Sets how the terminal this descriptor is open on is set up (`tcsetattr(3)`).
+  func setTerminalAttributes(_ attributes: TerminalAttributes, when change: TerminalChange = .now) throws(POSIXErrno) {
+    var value = attributes.value
+    if tcsetattr(rawValue, change.request, &value) == -1 {
+      throw POSIXErrno(errno, fn: "tcsetattr")
+    }
+  }
+}
+
+/// A pseudo-terminal: a pair of descriptors, one (the master) for whoever plays the terminal and the other (the
+/// slave) for the program that is given it as its terminal (`posix_openpt(3)`).
+public struct PseudoTerminal {
+  public let master: FileDescriptor
+  public let slave: FileDescriptor
+  /// The name of the slave's device.
+  public let slaveName: String
+
+  /// Opens a pair, with the slave set up like a terminal if `attributes` and `size` are given.
+  ///
+  /// - Throws: ``POSIXErrno`` if a pair can't be had.
+  public init(attributes: TerminalAttributes? = nil, size: TerminalSize? = nil) throws(POSIXErrno) {
+    let m = posix_openpt(O_RDWR | O_NOCTTY)
+    if m < 0 { throw POSIXErrno(errno, fn: "posix_openpt") }
+    guard grantpt(m) == 0, unlockpt(m) == 0, let n = ptsname(m) else {
+      let e = errno
+      Darwin.close(m)
+      throw POSIXErrno(e, fn: "openpty")
+    }
+    let name = String(cString: n)
+    let s = Darwin.open(name, O_RDWR | O_NOCTTY)
+    if s < 0 {
+      let e = errno
+      Darwin.close(m)
+      throw POSIXErrno(e, fn: "openpty", reason: name)
+    }
+    master = FileDescriptor(rawValue: m)
+    slave = FileDescriptor(rawValue: s)
+    slaveName = name
+    if let attributes {
+      try? slave.setTerminalAttributes(attributes, when: .afterOutputDiscardingInput)
+    }
+    if let size {
+      try? slave.setTerminalSize(size)
+    }
   }
 }

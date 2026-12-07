@@ -73,6 +73,20 @@ public extension FileDescriptor {
     try self.writeAll(data)
   }
   
+  /// Writes as much of `bytes` as the system takes in one `write(2)`.
+  ///
+  /// - Returns: The number of bytes written, which may be fewer than there are.
+  /// - Throws: `Errno` on I/O error (`EAGAIN` if the descriptor doesn't block and has no room).
+  func writeSome(_ bytes: ArraySlice<UInt8>) throws(Errno) -> Int {
+    do {
+      return try bytes.withUnsafeBytes { try self.write($0) }
+    } catch let e as Errno {
+      throw e
+    } catch {
+      throw Errno.ioError
+    }
+  }
+
   /// Reads all bytes from this file descriptor until EOF.
   ///
   /// - Parameter chunkSize: The size of each read operation. Defaults to 4096 bytes.

@@ -22,6 +22,7 @@
 
 import locale_h
 import Darwin
+import Synchronization
 
 /// An error type used by shell command implementations to signal a non-zero exit and an optional message.
 public struct CmdErr : Error {
@@ -118,6 +119,24 @@ public extension ShellCommand {
 /// - Returns: Never returns.
 public func exit(_ status : Int) -> Never {
   Darwin.exit(Int32(truncatingIfNeeded: status))
+}
+
+/// What is to be done when the process ends, last registered first.
+private let exitHandlers = Mutex<[@Sendable () -> Void]>([])
+
+/// Arranges for `handler` to be called when the process ends by `exit` (`atexit(3)`): after the end of `main`, and
+/// at an `err`, `errx` or ``exit(_:)``.  The handlers are called last one first.
+public func onExit(_ handler: @escaping @Sendable () -> Void) {
+  let first = exitHandlers.withLock { handlers -> Bool in
+    handlers.append(handler)
+    return handlers.count == 1
+  }
+  if first {
+    atexit {
+      let handlers = exitHandlers.withLock { $0 }
+      for h in handlers.reversed() { h() }
+    }
+  }
 }
 
 /// Prints a formatted error message to standard error and exits with the given code.
