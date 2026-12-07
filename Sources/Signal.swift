@@ -41,6 +41,26 @@ public struct Signal: Hashable, Sendable {
   public static let hangUp = Signal(SIGHUP)
   /// `SIGINFO`, sent by the terminal's status character (control-T) to ask a program how it is getting on.
   public static let information = Signal(SIGINFO)
+  /// `SIGPIPE`, sent to a process that writes to a pipe that nothing is reading.
+  public static let brokenPipe = Signal(SIGPIPE)
+
+  /// Whether the process takes the system's default action for this signal (it neither ignores nor handles it).
+  public var hasDefaultAction: Bool {
+    var action = sigaction()
+    guard sigaction(number, nil, &action) == 0 else { return false }
+    return unsafeBitCast(action.__sigaction_u.__sa_handler, to: Int.self) == 0
+  }
+
+  /// Delivers this signal to the calling thread at once, after unblocking it there.  A signal for the process, as
+  /// `kill(2)` sends, could be taken by any thread, some time later; this is for when the process is to do what it
+  /// does for the signal (for most of them, end) before anything else happens.
+  public func raiseHere() {
+    var one = sigset_t()
+    sigemptyset(&one)
+    sigaddset(&one, number)
+    pthread_sigmask(SIG_UNBLOCK, &one, nil)
+    raise(number)
+  }
 
   /// What a process does when it gets a signal.
   public enum Action {
