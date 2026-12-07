@@ -35,6 +35,11 @@ public func standardPath() throws(POSIXErrno) -> String {
   return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
 }
 
+/// Whether dates in the current locale are written with the day before the month (`nl_langinfo(D_MD_ORDER)`).
+public var dayPrecedesMonth: Bool {
+  nl_langinfo(D_MD_ORDER).pointee == CChar(UInt8(ascii: "d"))
+}
+
 /// A namespace for POSIX `sysconf(3)` wrappers that query system configuration limits.
 public struct Sysconf {
   /// The maximum number of bytes that may be passed to `execve(2)` as arguments.
