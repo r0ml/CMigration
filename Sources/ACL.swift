@@ -7,8 +7,9 @@ import System
 /// An access control list (`acl(3)`): an ordered list of entries, each of which allows or denies a set of
 /// permissions to a user or group.
 ///
-/// This is a value type: reading an ACL from a file copies its entries, they can be changed freely, and
-/// ``write(to:followTargetSymlink:)`` puts them back.  Nothing of the system's `acl_t` escapes this file.
+/// This is a value type: ``FilePath/getACL(followTargetSymlink:)`` copies the entries of a file's ACL, they can be
+/// changed freely, and ``FilePath/setACL(_:followTargetSymlink:)`` puts them back.  Nothing of the system's
+/// `acl_t` escapes this file.
 public struct ACL : Equatable, Sendable {
 
   /// The most entries an ACL can have (`ACL_MAX_ENTRIES`).
@@ -117,60 +118,6 @@ public struct ACL : Equatable, Sendable {
     return nil
   }
 
-  // MARK: reading and writing
-
-  /// Reads the ACL of a file.  A file without an ACL gives an ACL without entries.
-  ///
-  /// - Parameters:
-  ///   - path: The file.
-  ///   - followTargetSymlink: When `false`, the ACL of a symbolic link itself is read, not its target's.
-  public init(of path : FilePath, followTargetSymlink : Bool = true) {
-    let found = followTargetSymlink ? acl_get_file(path.string, ACL_TYPE_EXTENDED)
-                                    : acl_get_link_np(path.string, ACL_TYPE_EXTENDED)
-    guard let found else {
-      self.init()
-      return
-    }
-    defer { acl_free(UnsafeMutableRawPointer(found)) }
-    self.init(entries: ACL.entries(of: found))
-  }
-
-  /// Makes this the ACL of a file.  An ACL without entries removes the file's ACL.
-  ///
-  /// - Parameters:
-  ///   - path: The file.
-  ///   - followTargetSymlink: When `false`, the ACL of a symbolic link itself is set, not its target's.
-  /// - Throws: ``POSIXErrno`` if the system refuses.
-  public func write(to path : FilePath, followTargetSymlink : Bool = true) throws(POSIXErrno) {
-    let acl = try makeACL()
-    defer { acl_free(UnsafeMutableRawPointer(acl)) }
-    let status = followTargetSymlink ? acl_set_file(path.string, ACL_TYPE_EXTENDED, acl)
-                                     : acl_set_link_np(path.string, ACL_TYPE_EXTENDED, acl)
-    if status != 0 {
-      throw POSIXErrno(fn: "acl_set_file", reason: path.string)
-    }
-  }
-
-  /// Removes all the ACL entries of a file (as `chmod -N` does).
-  ///
-  /// - Throws: ``POSIXErrno`` if the system refuses.
-  public static func remove(from path : FilePath, followTargetSymlink : Bool = true) throws(POSIXErrno) {
-    guard let fsec = filesec_init() else { throw POSIXErrno(fn: "filesec_init") }
-    defer { filesec_free(fsec) }
-    // _FILESEC_REMOVE_ACL, which the headers do not make available to Swift
-    if filesec_set_property(fsec, FILESEC_ACL, UnsafeRawPointer(bitPattern: 1)) != 0 {
-      throw POSIXErrno(fn: "filesec_set_property")
-    }
-    if followTargetSymlink {
-      if chmodx_np(path.string, fsec) != 0 { throw POSIXErrno(fn: "chmodx_np", reason: path.string) }
-    } else {
-      let fd = open(path.string, O_RDONLY | O_SYMLINK)
-      if fd < 0 { throw POSIXErrno(fn: "open", reason: path.string) }
-      defer { close(fd) }
-      if fchmodx_np(fd, fsec) != 0 { throw POSIXErrno(fn: "fchmodx_np", reason: path.string) }
-    }
-  }
-
   /// The ACL in the text form of `acl_to_text(3)`.
   public var text : String {
     guard let acl = try? makeACL() else { return "" }
@@ -182,7 +129,7 @@ public struct ACL : Equatable, Sendable {
 
   // MARK: conversion to and from the system's acl_t
 
-  private static func entries(of acl : acl_t) -> [Entry] {
+  fileprivate static func entries(of acl : acl_t) -> [Entry] {
     var result = [Entry]()
     var entry : acl_entry_t?
     var which = ACL_FIRST_ENTRY.rawValue
@@ -221,7 +168,7 @@ public struct ACL : Equatable, Sendable {
   }
 
   /// Builds a system `acl_t` with these entries.  The caller frees it with `acl_free`.
-  private func makeACL() throws(POSIXErrno) -> acl_t {
+  fileprivate func makeACL() throws(POSIXErrno) -> acl_t {
     var made = acl_init(Int32(max(entries.count, 1)))
     guard made != nil else { throw POSIXErrno(fn: "acl_init") }
     for e in entries {
@@ -253,5 +200,58 @@ public struct ACL : Equatable, Sendable {
     }
     guard let acl = made else { throw POSIXErrno(fn: "acl_init") }
     return acl
+  }
+}
+
+public extension FilePath {
+
+  /// The ACL of this file.
+  ///
+  /// - Parameter followTargetSymlink: When `false`, the ACL of a symbolic link itself is read, not its target's.
+  /// - Returns: The ACL, or `nil` if the file has none (or it cannot be read).
+  func getACL(followTargetSymlink : Bool = true) -> ACL? {
+    let found = followTargetSymlink ? acl_get_file(self.string, ACL_TYPE_EXTENDED)
+                                    : acl_get_link_np(self.string, ACL_TYPE_EXTENDED)
+    guard let found else { return nil }
+    defer { acl_free(UnsafeMutableRawPointer(found)) }
+    let entries = ACL.entries(of: found)
+    return entries.isEmpty ? nil : ACL(entries: entries)
+  }
+
+  /// Makes `acl` the ACL of this file.
+  ///
+  /// - Parameters:
+  ///   - acl: The new ACL.  `nil`, or an ACL without entries, removes the file's ACL (as `chmod -N` does).
+  ///   - followTargetSymlink: When `false`, the ACL of a symbolic link itself is set, not its target's.
+  /// - Throws: ``POSIXErrno`` if the system refuses.
+  func setACL(_ acl : ACL?, followTargetSymlink : Bool = true) throws(POSIXErrno) {
+    guard let acl, !acl.entries.isEmpty else {
+      try removeACL(followTargetSymlink: followTargetSymlink)
+      return
+    }
+    let made = try acl.makeACL()
+    defer { acl_free(UnsafeMutableRawPointer(made)) }
+    let status = followTargetSymlink ? acl_set_file(self.string, ACL_TYPE_EXTENDED, made)
+                                     : acl_set_link_np(self.string, ACL_TYPE_EXTENDED, made)
+    if status != 0 {
+      throw POSIXErrno(fn: "acl_set_file", reason: self.string)
+    }
+  }
+
+  private func removeACL(followTargetSymlink : Bool) throws(POSIXErrno) {
+    guard let fsec = filesec_init() else { throw POSIXErrno(fn: "filesec_init") }
+    defer { filesec_free(fsec) }
+    // _FILESEC_REMOVE_ACL, which the headers do not make available to Swift
+    if filesec_set_property(fsec, FILESEC_ACL, UnsafeRawPointer(bitPattern: 1)) != 0 {
+      throw POSIXErrno(fn: "filesec_set_property")
+    }
+    if followTargetSymlink {
+      if chmodx_np(self.string, fsec) != 0 { throw POSIXErrno(fn: "chmodx_np", reason: self.string) }
+    } else {
+      let fd = open(self.string, O_RDONLY | O_SYMLINK)
+      if fd < 0 { throw POSIXErrno(fn: "open", reason: self.string) }
+      defer { close(fd) }
+      if fchmodx_np(fd, fsec) != 0 { throw POSIXErrno(fn: "fchmodx_np", reason: self.string) }
+    }
   }
 }
