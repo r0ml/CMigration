@@ -9,7 +9,7 @@ import Darwin
   
 
 public extension FilePath {
-  func stat(followTargetSymlink: Bool = false) throws(Errno) -> Stat {
+  func stat(followTargetSymlink: Bool = true) throws(Errno) -> Stat {
     do {
       return try Stat(for: self, followTargetSymlink: followTargetSymlink)
     } catch let e {
