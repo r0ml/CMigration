@@ -187,6 +187,22 @@ public extension FilePath {
       throw POSIXErrno(fn: "setFlags", reason: self.string)
     }
   }
+  
+  /// Changes the owner and/or the group of this path (`fchownat(2)`).
+  ///
+  /// - Parameters:
+  ///   - user: The new owner; `nil` leaves the owner as it is.
+  ///   - group: The new group; `nil` leaves the group as it is.
+  ///   - followTargetSymlink: When `false` (default), a symlink at this path is changed itself rather than its target.
+  /// - Throws: ``POSIXErrno`` if the call fails.
+  func setOwner(user : UserID? = nil, group : GroupID? = nil, followTargetSymlink : Bool = false) throws(POSIXErrno) {
+    // chown(2): an id of (uid_t)-1 or (gid_t)-1 means "leave unchanged"
+    let u = user?.rawValue ?? uid_t.max
+    let g = group?.rawValue ?? gid_t.max
+    if 0 != fchownat(AT_FDCWD, self.string, u, g, followTargetSymlink ? 0 : AT_SYMLINK_NOFOLLOW) {
+      throw POSIXErrno(fn: "setOwner", reason: self.string)
+    }
+  }
 
   /// Creates the single directory at this path with `mkdir(2)`; unlike ``createDirectory(_:)`` it makes no
   /// intermediate directories and fails (with `EEXIST`) if the path already exists, so a successful call means this
