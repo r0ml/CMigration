@@ -19,7 +19,7 @@ public extension FilePath {
 }
 
 public extension FileDescriptor {
-  func stat(followTargetSymlink: Bool = false) throws(Errno) -> Stat {
+  func stat(/* followTargetSymlink: Bool = true */) throws(Errno) -> Stat {
     do {
       return try Stat(for: self)
     } catch let e {
