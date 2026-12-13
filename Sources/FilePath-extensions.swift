@@ -301,10 +301,10 @@ public extension FilePath {
   ///   - modified: The new modification time, or `nil` to omit.
   ///   - accessed: The new access time, or `nil` to omit.
   /// - Throws: ``POSIXErrno`` if `utimensat(2)` fails.
-  func setTimes(modified: DateTime? = nil, accessed: DateTime? = nil) throws(POSIXErrno) {
+  func setTimes(modified: DateTime? = nil, accessed: DateTime? = nil, followTargetSymlink: Bool = false) throws(POSIXErrno) {
     let omit = timespec(tv_sec: 0, tv_nsec: Int(Darwin.UTIME_OMIT))
-    var times : (timespec, timespec) = ( modified?.timespec ?? omit, accessed?.timespec ?? omit)
-    if utimensat(AT_FDCWD, self.string, &times.0, AT_SYMLINK_NOFOLLOW ) != 0 {
+    var times : (timespec, timespec) = ( accessed?.timespec ?? omit, modified?.timespec ?? omit)
+    if utimensat(AT_FDCWD, self.string, &times.0, followTargetSymlink ? AT_SYMLINK_FOLLOW : AT_SYMLINK_NOFOLLOW ) != 0 {
       throw POSIXErrno(fn: "setTimes")
     }
   }
@@ -318,10 +318,10 @@ public extension FilePath {
   ///   - modified: The new modification time, or `nil` to omit.
   ///   - accessed: The new access time, or `nil` to omit.
   /// - Throws: ``POSIXErrno`` if `utimensat(2)` fails.
-  func setTimes(modified: timespec? = nil, accessed: timespec? = nil) throws(POSIXErrno) {
+  func setTimes(modified: timespec? = nil, accessed: timespec? = nil, followTargetSymlink: Bool = false) throws(POSIXErrno) {
     let omit = timespec(tv_sec: 0, tv_nsec: Int(Darwin.UTIME_OMIT))
-    var times : (timespec, timespec) = ( modified ?? omit, accessed ?? omit)
-    if utimensat(AT_FDCWD, self.string, &times.0, AT_SYMLINK_NOFOLLOW ) != 0 {
+    var times : (timespec, timespec) = ( accessed ?? omit, modified ?? omit)
+    if utimensat(AT_FDCWD, self.string, &times.0, followTargetSymlink ? AT_SYMLINK_FOLLOW : AT_SYMLINK_NOFOLLOW ) != 0 {
       throw POSIXErrno(fn: "setTimes")
     }
   }
