@@ -3,7 +3,6 @@
 // This is written to be moved to CMigration (it is here until it is): nothing else in look knows that it is not
 // already there.
 
-import CMigration
 import Darwin
 
 /// A regular file, mapped into memory (read only) with `mmap(2)`, and unmapped when it is released.

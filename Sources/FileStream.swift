@@ -46,7 +46,7 @@ public struct FileStream {
       self.ownership = .owned
     } catch(let e as Errno) {
       throw POSIXErrno(e.rawValue, fn: "open")
-    } catch(let e) {
+    } catch {
       throw POSIXErrno(errno == 0 ? EBADF : errno, fn: "open")
     }
   }
@@ -210,7 +210,7 @@ public struct FileStream {
           return (n, nil)
         } catch(let e as Errno) {
           return (nil, POSIXErrno(e.rawValue, fn: "write flush"))
-        } catch(let e) {
+        } catch {
           return (nil, POSIXErrno(EIO, fn: "write flush"))
         }
       }

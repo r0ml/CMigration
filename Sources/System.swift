@@ -21,7 +21,7 @@ public var userTemporaryDirectory: String? {
   if confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) == 0 {
     return nil
   }
-  return String(cString: buffer)
+  return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
 }
 
 /// The path that finds all the standard utilities (`_CS_PATH`; for example `/usr/bin:/bin:/usr/sbin:/sbin`).

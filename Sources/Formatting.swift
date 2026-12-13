@@ -180,12 +180,12 @@ public extension String {
       case "c":
         let a = nextArg()
         let text: String
-        if let ch = a as? Character {
-          text = String(ch)
-        } else {
+//        if let ch = a as? Character {
+//          text = String(ch)
+//        } else {
           let v = integerValue(a)
           text = String(Unicode.Scalar(UInt32(truncatingIfNeeded: v)).map { Character($0) } ?? "\u{FFFD}")
-        }
+//        }
         out += paddedToWidth(text, width: width, left: flags.contains("-"))
 
       case "s":
@@ -226,10 +226,10 @@ private func integerValue(_ a: CVarArg?) -> Int64 {
   case let v as Int8: return Int64(v)
   case let v as UInt8: return Int64(v)
   case let v as Bool: return v ? 1 : 0
-  case let v as Character: return Int64(v.unicodeScalars.first?.value ?? 0)
-  case let v as Unicode.Scalar: return Int64(v.value)
-  case let v as UnsafeRawPointer: return Int64(Int(bitPattern: v))
-  case let v as UnsafeMutableRawPointer: return Int64(Int(bitPattern: v))
+//  case let v as Character: return Int64(v.unicodeScalars.first?.value ?? 0)
+//  case let v as Unicode.Scalar: return Int64(v.value)
+//  case let v as UnsafeRawPointer: return Int64(Int(bitPattern: v))
+//  case let v as UnsafeMutableRawPointer: return Int64(Int(bitPattern: v))
   default: return 0
   }
 }
@@ -247,8 +247,8 @@ private func floatingValue(_ a: CVarArg?) -> Double {
 private func stringValue(_ a: CVarArg?) -> String {
   switch a {
   case let v as String: return v
-  case let v as Substring: return String(v)
-  case let v as Character: return String(v)
+//  case let v as Substring: return String(v)
+//  case let v as Character: return String(v)
   case let v as UnsafePointer<CChar>: return String(cString: v)
   case let v as UnsafeMutablePointer<CChar>: return String(cString: v)
   case let v as UnsafePointer<UInt8>: return String(cString: v)

@@ -36,8 +36,8 @@ public func spawnProgram(_ program: String, arguments: [[UInt8]], environment: [
       b.baseAddress!.withMemoryRebound(to: CChar.self, capacity: b.count) { strdup($0) }
     }
   }
-  var argv: [UnsafeMutablePointer<CChar>?] = arguments.map(cString) + [nil]
-  var envp: [UnsafeMutablePointer<CChar>?] = (environment ?? []).map(cString) + [nil]
+  let argv: [UnsafeMutablePointer<CChar>?] = arguments.map(cString) + [nil]
+  let envp: [UnsafeMutablePointer<CChar>?] = (environment ?? []).map(cString) + [nil]
   defer {
     for p in argv { free(p) }
     for p in envp { free(p) }

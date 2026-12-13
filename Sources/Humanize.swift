@@ -201,7 +201,7 @@ fileprivate func hn(_ len : Int, _ quotientx : Int, _ suffix : String, _ scale :
 
   var quotient = quotientx
   var remainder = 0
-  var (divisor, divisordeccut, prefix, _) = gp(flags, scale)
+  let (divisor, divisordeccut, prefix, _) = gp(flags, scale)
 
   var sign : Int
   var sep : String
@@ -218,12 +218,12 @@ fileprivate func hn(_ len : Int, _ quotientx : Int, _ suffix : String, _ scale :
     sep = " ";
   }
 
-  for i in 0..<scale {
+  for _ in 0..<scale {
     remainder = quotient % divisor;
     quotient /= divisor;
   }
 
-  var i = scale
+  let i = scale
 
   if ((quotient == 9 && remainder < divisordeccut) || quotient < 9) &&
       i > 0 && flags.contains(.decimal) {
@@ -231,7 +231,7 @@ fileprivate func hn(_ len : Int, _ quotientx : Int, _ suffix : String, _ scale :
     let s2 = ((remainder * 10 + divisor / 2) / divisor) % 10
     var dd : String = "."
     if let decpt = localeconv()?.pointee.decimal_point.pointee {
-      dd = String(decpt)
+      dd = String(UnicodeScalar(UInt8(bitPattern: decpt)))
     }
 
     return "\(sign * s1)\(dd)\(s2)\(sep)\(prefix)\(suffix)"
