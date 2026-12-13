@@ -72,7 +72,7 @@ public extension FilePath {
   func rename(to: FilePath) throws(POSIXErrno) {
     let k = Darwin.rename(self.string, to.string)
     if k != 0 {
-      throw POSIXErrno(k, fn: "rename")
+      throw POSIXErrno(fn: "rename")
     }
   }
 

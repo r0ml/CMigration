@@ -543,8 +543,8 @@ enum StringEncodingError : Error {
 ///   - oldPath: The current path.
 ///   - newPath: The desired new path.
 /// - Throws: `Errno` if `rename(2)` fails.
-public func posixRename(from oldPath: String, to newPath: String) throws {
+public func posixRename(from oldPath: String, to newPath: String) throws(POSIXErrno) {
     if rename(oldPath, newPath) != 0 {
-      throw Errno(rawValue: errno)
+      throw POSIXErrno(fn: "rename")
     }
 }
