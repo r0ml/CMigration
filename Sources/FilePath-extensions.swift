@@ -4,6 +4,23 @@
 import System
 import Darwin
 
+public enum FileTime {
+  case omit
+  case now 
+  case time(DateTime)
+  
+  var spec : timespec {
+    switch self {
+      case .omit:
+        return timespec(tv_sec: 0, tv_nsec: Int(Darwin.UTIME_OMIT))
+      case .now:
+        return timespec(tv_sec: 0, tv_nsec: Int(Darwin.UTIME_NOW))
+      case .time(let t):
+        return t.timespec
+    }
+  }
+}
+
 /// The kinds of access to a file that can be checked for with ``FilePath/isAccessible(_:usingEffectiveIDs:)``.
 public struct AccessMode: OptionSet, Sendable {
   public let rawValue: Int32
@@ -301,14 +318,15 @@ public extension FilePath {
   ///   - modified: The new modification time, or `nil` to omit.
   ///   - accessed: The new access time, or `nil` to omit.
   /// - Throws: ``POSIXErrno`` if `utimensat(2)` fails.
-  func setTimes(modified: DateTime? = nil, accessed: DateTime? = nil, followTargetSymlink: Bool = false) throws(POSIXErrno) {
+  func setTimes(modified: FileTime = .omit, accessed: FileTime = .omit, followTargetSymlink: Bool = false) throws(POSIXErrno) {
     let omit = timespec(tv_sec: 0, tv_nsec: Int(Darwin.UTIME_OMIT))
-    var times : (timespec, timespec) = ( accessed?.timespec ?? omit, modified?.timespec ?? omit)
+    var times : (timespec, timespec) = ( accessed.spec, modified.spec )
     if utimensat(AT_FDCWD, self.string, &times.0, followTargetSymlink ? AT_SYMLINK_FOLLOW : AT_SYMLINK_NOFOLLOW ) != 0 {
       throw POSIXErrno(fn: "setTimes")
     }
   }
 
+  /*
   /// Sets the access and modification timestamps of the file at this path.
   ///
   /// Passes `nil` for either parameter to leave that timestamp unchanged.  The symlink
@@ -325,7 +343,8 @@ public extension FilePath {
       throw POSIXErrno(fn: "setTimes")
     }
   }
-
+*/
+  
   /// Resolves this path to its canonical absolute path by calling `realpath(3)`.
   ///
   /// - Returns: The resolved canonical ``FilePath``.
