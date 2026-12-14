@@ -170,6 +170,15 @@ public class FTSWalker: Sequence, IteratorProtocol {
   /// The underlying opaque `FTS` handle.
   var fts: UnsafeMutablePointer<FTS>?
   private var finished = false
+  
+  
+   /// Why the walk ended early, if it did.
+   ///
+   /// `nil` while the walk is under way and after it has run to its normal end; set when `fts_read` returned
+   /// no entry and left an `errno` behind (the C callers check `errno` after the loop: `if (errno) err(1, "fts_read")`).
+   /// Check it after the `for` loop has finished.
+  public private(set) var error : POSIXErrno? = nil
+  
   private let rootPaths: [String]
   private let cPath: [UnsafeMutablePointer<CChar>?]
 
@@ -203,7 +212,18 @@ public class FTSWalker: Sequence, IteratorProtocol {
   public func next() -> FTSEntry? {
     guard let fts = self.fts, !finished else { return nil }
 
+    
+    // fts_read reports an error by returning NULL with errno set, and the normal end by returning NULL with
+      // errno untouched, so errno has to be cleared first.
+      errno = 0
+
     guard let entry = fts_read(fts) else {
+
+      if errno != 0 {
+         error = POSIXErrno(errno, fn: "fts_read")
+      }
+
+      
       fts_close(fts)
       self.fts = nil
       self.finished = true
