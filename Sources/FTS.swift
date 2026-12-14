@@ -398,7 +398,10 @@ public struct FTSEntry {
     self.fts = fts
     let f = ff.pointee
 
-    self.accpath = String(cString: f.fts_accpath)
+//    self.accpath = String(cString: f.fts_accpath)
+// fts's own root entry (the parent of the paths being walked) has no accpath or path
+    self.accpath = f.fts_accpath.map { String(cString: $0) } ?? ""
+
     self.dev = f.fts_dev
     self.errno = POSIXErrno(f.fts_errno)
     self.flags = Int32(f.fts_flags)
@@ -410,8 +413,14 @@ public struct FTSEntry {
     self.cycle_ = f.fts_cycle
     self.parent_ = f.fts_parent
     self.link_ = f.fts_link
-    self.path = String(cString: f.fts_path)
+//    self.path = String(cString: f.fts_path)
+    self.path = f.fts_path.map { String(cString: $0) } ?? ""
+    
 //    self.statp = Stat(rawValue: f.fts_statp.pointee)
+// fts_statp is NULL when fts has no stat information for the entry (FTS_NS, FTS_NSOK, FTS_ERR,
+// FTS_DNR, FTS_NOSTAT roots, and the synthetic root entry), so don't dereference it blindly.
+// Callers that care must look at `info` first; the fallback is an all-zero stat (type .unknown).
+
     if let sp = f.fts_statp {
          self.statp = Stat(rawValue: sp.pointee)
        } else {
