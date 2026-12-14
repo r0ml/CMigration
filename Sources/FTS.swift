@@ -411,7 +411,14 @@ public struct FTSEntry {
     self.parent_ = f.fts_parent
     self.link_ = f.fts_link
     self.path = String(cString: f.fts_path)
-    self.statp = Stat(rawValue: f.fts_statp.pointee)
+//    self.statp = Stat(rawValue: f.fts_statp.pointee)
+    if let sp = f.fts_statp {
+         self.statp = Stat(rawValue: sp.pointee)
+       } else {
+         self.statp = Stat(rawValue: stat())
+       }
+    
+    
     self.symfd = Int(f.fts_symfd)
 
     // AAARGH!  The definition of FTSENT (entry) defines the file name as a char[1] -- when in reality,
