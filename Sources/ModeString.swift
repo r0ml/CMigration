@@ -11,8 +11,10 @@ extension FileMode {
   ///   - base: The mode the clauses are applied to.  An octal mode ignores it; a symbolic one
   ///     such as `+x` or `g-w` modifies it.  The umask applies to clauses that name no class (`+x`).
   /// - Returns: The resulting mode, or `nil` if `string` is not a valid mode.
-  public init?(parsing string: String, applyingTo base: FileMode = FileMode(0)) {
-    guard let set = setmode(string) else { return nil }
+  public init(parsing string: String, applyingTo base: FileMode = FileMode(0)) throws(POSIXErrno) {
+    guard let set = setmode(string) else {
+      throw POSIXErrno(errno == 0 ? EINVAL : errno, fn: "setmode")
+    }
     defer { free(set) }
     self.init(getmode(set, base.rawValue))
   }
