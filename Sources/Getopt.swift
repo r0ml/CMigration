@@ -377,7 +377,7 @@ public class BSDGetopt_long {
         optind -= 1
         return nil
       }
-      throw CmdErr(1, "\(progname): unrecognized option `\(current_dash)\(current_key)'")
+      throw CmdErr(1, "\(progname): unrecognized option `\(current_dash)\(cur_argv)'")
     }
 
     return (long_options[match].name, optarg)
