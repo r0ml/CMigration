@@ -235,8 +235,19 @@ public extension FilePath {
 
   /// Removes the (empty) directory at this path with `rmdir(2)`.  Unlike ``removeTree()`` this does not recurse.
   ///
-  /// - Throws: ``POSIXErrno`` if `rmdir(2)` fails (`ENOTEMPTY` if the directory has entries).
-  func removeDirectory() throws(POSIXErrno) {
+  /// - Parameter dataless: Remove the directory without first fetching it if it is a dataless one (one whose
+  ///   contents are in the cloud), with `unlinkat(2)` and `AT_REMOVEDIR_DATALESS`; if the kernel doesn't take
+  ///   that flag (`EINVAL`), `rmdir(2)` is used after all.
+  /// - Throws: ``POSIXErrno`` if the removal fails (`ENOTEMPTY` if the directory has entries).
+  func removeDirectory(dataless: Bool = false) throws(POSIXErrno) {
+    if dataless {
+      // AT_REMOVEDIR_DATALESS (<sys/fcntl.h>) isn't imported into Swift
+      let removeDirectoryDataless : Int32 = 0x0100
+      if 0 == unlinkat(AT_FDCWD, self.string, removeDirectoryDataless) { return }
+      if errno != EINVAL {
+        throw POSIXErrno(fn: "rmdir", reason: self.string)
+      }
+    }
     if 0 != rmdir(self.string) {
       throw POSIXErrno(fn: "rmdir", reason: self.string)
     }

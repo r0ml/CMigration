@@ -9,11 +9,13 @@ public enum ExpandNumberError: Error {
   case overflow
 }
 
-/// Parses a human-readable byte count string (e.g. `"512K"`, `"2G"`) into a `UInt64`.
+/// Parses a human-readable byte count string (e.g. `"512K"`, `"2G"`, `"0x10"`) into a `UInt64`, as FreeBSD's
+/// `expand_number(3)` does.
 ///
-/// The input is trimmed of leading whitespace, converted to uppercase, and then matched
-/// against the pattern `^([0-9]+)([BKMGTPE]?)$`.  The optional suffix selects a binary
-/// multiplier:
+/// Leading white space is skipped.  The number is what `strtoumax(3)` takes with base 0: decimal, hexadecimal
+/// with a `0x` prefix, or octal with a leading `0`, with an optional `+`.  It may be followed by one suffix
+/// character, in either case, that selects a binary multiplier; anything after that character is ignored
+/// (`"1kk"` is 1024, `"1m1"` is 1048576).  A character after the digits that is not a suffix makes the string invalid.
 ///
 /// | Suffix | Multiplier |
 /// |--------|-----------|
@@ -25,52 +27,71 @@ public enum ExpandNumberError: Error {
 /// | P      | 1,125,899,906,842,624 |
 /// | E      | 1,152,921,504,606,846,976 |
 ///
-/// - Parameter input: A string containing a non-negative integer followed by an optional
-///   suffix character.
+/// - Parameter input: A string containing a non-negative integer followed by an optional suffix character.
 /// - Returns: The byte count as a `UInt64`.
 /// - Throws: ``ExpandNumberError/invalidFormat`` if the string cannot be parsed,
-///   or ``ExpandNumberError/overflow`` if the result overflows `UInt64`.
+///   or ``ExpandNumberError/overflow`` if the number or the result overflows `UInt64`.
 public func expand_number(_ input: String) throws -> UInt64 {
-    let suffixMultipliers: [Character: UInt64] = [
-        "B": 1,         // Bytes
-        "K": 1024,      // Kilobytes
-        "M": 1024 * 1024, // Megabytes
-        "G": 1024 * 1024 * 1024, // Gigabytes
-        "T": 1024 * 1024 * 1024 * 1024, // Terabytes
-        "P": 1024 * 1024 * 1024 * 1024 * 1024, // Petabytes
-        "E": 1024 * 1024 * 1024 * 1024 * 1024 * 1024 // Exabytes
-    ]
+  let s = Array(input.utf8)
+  var i = 0
 
-  let trimmed = input.drop { $0.isWhitespace || $0.isNewline }.uppercased()
-    let regex = try! Regex("^([0-9]+)([BKMGTPE]?)$")
-
-    guard let match = try regex.firstMatch(in: trimmed) else {
-        throw ExpandNumberError.invalidFormat
+  func isSpace(_ c : UInt8) -> Bool { c == 32 || (c >= 9 && c <= 13) }
+  func digit(_ c : UInt8) -> UInt64? {
+    switch c {
+      case 48...57: UInt64(c - 48)
+      case 97...102: UInt64(c - 97 + 10)
+      case 65...70: UInt64(c - 65 + 10)
+      default: nil
     }
-
-  guard let numberString = match.output[1].substring else {
-    throw ExpandNumberError.invalidFormat
   }
 
-    guard let number = UInt64(numberString) else {
-        throw ExpandNumberError.invalidFormat
-    }
+  while i < s.count && isSpace(s[i]) { i += 1 }
+  if i < s.count && s[i] == UInt8(ascii: "+") { i += 1 }
 
-    var multiplier: UInt64 = 1
-  if let mr = match.output[2].range {
-      if let suffix = trimmed[mr].first {
-        multiplier = suffixMultipliers[suffix] ?? 1
-      } else {
-          multiplier = 1
-      }
+  // the base, as strtoumax(..., 0) chooses it: "0x" (and a hex digit) is 16, a leading 0 is 8, else 10
+  var base : UInt64 = 10
+  if i < s.count && s[i] == UInt8(ascii: "0") {
+    if i + 2 < s.count && (s[i + 1] == UInt8(ascii: "x") || s[i + 1] == UInt8(ascii: "X")) && (digit(s[i + 2]) ?? 16) < 16 {
+      base = 16
+      i += 2
+    } else {
+      base = 8
     }
+  }
 
-    let result = number.multipliedReportingOverflow(by: multiplier)
-    if result.overflow {
-        throw ExpandNumberError.overflow
+  var number : UInt64 = 0
+  var any = false
+  var overflow = false
+  while i < s.count, let d = digit(s[i]), d < base {
+    let m = number.multipliedReportingOverflow(by: base)
+    let a = m.partialValue.addingReportingOverflow(d)
+    if m.overflow || a.overflow { overflow = true }
+    number = a.partialValue
+    any = true
+    i += 1
+  }
+  if !any { throw ExpandNumberError.invalidFormat }
+  if overflow { throw ExpandNumberError.overflow }
+
+  var shift : UInt64 = 0
+  if i < s.count {
+    switch s[i] | 0x20 {     // lower case
+      case UInt8(ascii: "b"): shift = 0
+      case UInt8(ascii: "k"): shift = 10
+      case UInt8(ascii: "m"): shift = 20
+      case UInt8(ascii: "g"): shift = 30
+      case UInt8(ascii: "t"): shift = 40
+      case UInt8(ascii: "p"): shift = 50
+      case UInt8(ascii: "e"): shift = 60
+      default: throw ExpandNumberError.invalidFormat
     }
+  }
 
-    return result.partialValue
+  let result = number.multipliedReportingOverflow(by: 1 << shift)
+  if result.overflow {
+    throw ExpandNumberError.overflow
+  }
+  return result.partialValue
 }
 
 
