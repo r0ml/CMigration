@@ -116,6 +116,22 @@ public struct FileMode : Equatable, Hashable {
       try self.init(e == 0 ? 0 : errno, statbuf)
     }
     
+    /// Initialises by calling `stat(2)` or `lstat(2)` on the path exactly as given.
+    ///
+    /// Unlike ``init(for:followTargetSymlink:)`` taking a `FilePath`, nothing about the path is changed, so
+    /// a trailing separator is kept: `stat("notdir/")` fails with `ENOTDIR` where `stat("notdir")` succeeds.
+    ///
+    /// - Parameters:
+    ///   - path: The path to stat, as written.
+    ///   - followTargetSymlink: When `true` (default), symlinks are followed via `stat(2)`;
+    ///     when `false`, `lstat(2)` is used.
+    /// - Throws: ``POSIXErrno`` on failure.
+    public init(for path: String, followTargetSymlink: Bool = true) throws(POSIXErrno) {
+      var statbuf = Darwin.stat()
+      let e = (followTargetSymlink ? stat : lstat)(path, &statbuf)
+      try self.init(e == 0 ? 0 : errno, statbuf)
+    }
+
     /// Initialises by calling `fstat(2)` on the given file descriptor.
     ///
     /// - Parameter f: An open file descriptor.
