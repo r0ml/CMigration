@@ -352,4 +352,18 @@ public extension FileDescriptor {
   var isTerminal: Bool {
     isatty(rawValue) != 0
   }
+  
+  /// Sets the BSD file flags (`chflags(2)`) on this path.
+  ///
+  /// - Parameters:
+  ///   - f: The complete set of flags to apply (not a delta).
+  ///   - followTargetSymlink: When `false` (default), `lchflags(2)` is used so the symlink
+  ///     itself is changed rather than its target.
+  /// - Throws: ``POSIXErrno`` if the call fails.
+  func setFlags(_ f : FileFlags) throws(POSIXErrno) {
+    if 0 != fchflags(self.rawValue, f.rawValue) {
+      throw POSIXErrno(fn: "setFlags")
+    }
+  }
+
 }
