@@ -330,7 +330,7 @@ public extension FilePath {
   ///   - accessed: The new access time, or `nil` to omit.
   /// - Throws: ``POSIXErrno`` if `utimensat(2)` fails.
   func setTimes(modified: FileTime = .omit, accessed: FileTime = .omit, followTargetSymlink: Bool = false) throws(POSIXErrno) {
-    let omit = timespec(tv_sec: 0, tv_nsec: Int(Darwin.UTIME_OMIT))
+    // let omit = timespec(tv_sec: 0, tv_nsec: Int(Darwin.UTIME_OMIT))
     var times : (timespec, timespec) = ( accessed.spec, modified.spec )
     if utimensat(AT_FDCWD, self.string, &times.0, followTargetSymlink ? AT_SYMLINK_FOLLOW : AT_SYMLINK_NOFOLLOW ) != 0 {
       throw POSIXErrno(fn: "setTimes")
@@ -477,8 +477,9 @@ public extension FilePath {
 
 public extension FileDescriptor {
   func pathconf(_ x : PathconfValue) throws(POSIXErrno) -> Int {
+    errno = 0
     let r = Darwin.fpathconf(self.rawValue, x.rawValue)
-    if r == -1 { throw POSIXErrno(fn: "pathconf") }
+    if r == -1 && errno != 0 { throw POSIXErrno(fn: "pathconf") }
     return r
   }
 }
