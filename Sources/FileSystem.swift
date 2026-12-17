@@ -154,7 +154,7 @@ public struct FileSystemMetadata {
     bavail = UInt(sfs.f_bavail)
     files = UInt(sfs.f_files)
     ffree = UInt(sfs.f_ffree)
-    fsid = (UInt32(sfs.f_fsid.val.0), UInt32(sfs.f_fsid.val.1))
+    fsid = (UInt32(bitPattern: sfs.f_fsid.val.0), UInt32(bitPattern: sfs.f_fsid.val.1))
     owner = UInt(sfs.f_owner)
     type = UInt(sfs.f_type)
     flags = FileSystemFlags(rawValue: sfs.f_flags)
