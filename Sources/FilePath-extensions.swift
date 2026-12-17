@@ -466,6 +466,51 @@ public extension FilePath {
     let result = up + down
     return result.isEmpty ? "." : result.joined(separator: "/")
   }
+  
+  func pathconf(_ x : PathconfValue) throws(POSIXErrno) -> Int {
+    let r = Darwin.pathconf(self.string, x.rawValue)
+    if r == -1 { throw POSIXErrno(fn: "pathconf") }
+    return r
+  }
 
 }
 
+public extension FileDescriptor {
+  func pathconf(_ x : PathconfValue) throws(POSIXErrno) -> Int {
+    let r = Darwin.fpathconf(self.rawValue, x.rawValue)
+    if r == -1 { throw POSIXErrno(fn: "pathconf") }
+    return r
+  }
+}
+
+public enum PathconfValue : Int32 {
+  case LINK_MAX = 1
+  case MAX_CANON
+  case MAX_INPUT  
+  case NAME_MAX         
+  case PATH_MAX         
+  case PIPE_BUF         
+  case CHOWN_RESTRICTED 
+  case NO_TRUNC         
+  case VDISABLE         
+
+  case NAME_CHARS_MAX     
+  case CASE_SENSITIVE      
+  case CASE_PRESERVING     
+  case EXTENDED_SECURITY_NP
+  case AUTH_OPAQUE_NP      
+
+  case TWO_SYMLINKS
+  case ALLOC_SIZE_MIN  // Minimum storage actually allocated
+  case ASYNC_IO    // Async I/O [AIO] supported? 
+  case FILESIZEBITS   // # of bits to represent file size 
+  case PRIO_IO // Priority I/O [PIO] supported? 
+  case REC_INCR_XFER_SIZE // Recommended increment for next two 
+  case REC_MAX_XFER_SIZE // Recommended max file transfer size 
+  case REC_MIN_XFER_SIZE // Recommended min file transfer size 
+  case REC_XFER_ALIGN // Recommended buffer alignment 
+  case SYMLINK_MAX // Max # of bytes in symlink name 
+  case SYNC_IO  // Sync I/O [SIO] supported? 
+  case XATTR_SIZE_BITS  // # of bits to represent maximum xattr size 
+  case MIN_HOLE_SIZE // Recommended minimum hole size for sparse files 
+}
