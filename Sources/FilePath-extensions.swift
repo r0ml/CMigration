@@ -34,6 +34,8 @@ public struct AccessMode: OptionSet, Sendable {
   public static let execute = AccessMode(rawValue: X_OK)
 }
 
+public let PATH_MAX = Darwin.PATH_MAX
+
 public extension FilePath {
   
   #if !canImport(FoundationModels)
