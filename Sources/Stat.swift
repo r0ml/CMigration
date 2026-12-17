@@ -59,6 +59,15 @@ public struct GroupID : Comparable, Hashable {
 public struct FileMode : Equatable, Hashable {
   public var rawValue: mode_t
   public init(_ d : mode_t) { self.rawValue = d }
+  
+  public func setUmask() -> FileMode {
+    return FileMode(Darwin.umask(self.rawValue))
+  }
+  
+  @available(macOS 27.0, *)
+  public static var umask : FileMode {
+    return FileMode(getumask())
+  }
 }
 
 
