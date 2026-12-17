@@ -469,7 +469,7 @@ public extension FilePath {
   
   func pathconf(_ x : PathconfValue) throws(POSIXErrno) -> Int {
     let r = Darwin.pathconf(self.string, x.rawValue)
-    if r == -1 { throw POSIXErrno(fn: "pathconf") }
+    if r == -1 && errno != 0 { throw POSIXErrno(fn: "pathconf") }
     return r
   }
 
