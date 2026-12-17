@@ -56,21 +56,19 @@ public struct GroupID : Comparable, Hashable {
   public static func < (lhs: GroupID, rhs: GroupID) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-public struct FileMode : Equatable, Hashable {
-  public var rawValue: mode_t
-  public init(_ d : mode_t) { self.rawValue = d }
+public extension FilePermissions {
   
-  @discardableResult public func setUmask() -> FileMode {
-    return FileMode(Darwin.umask(self.rawValue))
+  @discardableResult func setUmask() -> Self {
+    return Self(rawValue: Darwin.umask(self.rawValue))
   }
   
-  public static var umask : FileMode {
+  static var umask : Self {
     if #available(anyAppleOS 27.0, *) {
-      return FileMode(getumask())
+      return Self(rawValue: getumask())
     } else {
       let m = Darwin.umask(0)
       Darwin.umask(m)
-      return FileMode(m)
+      return Self(rawValue: m)
     }
   }
 }

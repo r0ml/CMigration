@@ -2,7 +2,7 @@
 
 import Darwin
 
-extension FileMode {
+extension FilePermissions {
   /// Parses a `chmod(1)`-style mode string, as `setmode(3)` does: an octal number, or symbolic clauses
   /// such as `u=rw,go=r` or `a+x`.
   ///
@@ -12,12 +12,12 @@ extension FileMode {
   ///     such as `+x` or `g-w` modifies it.  The umask applies to clauses that name no class (`+x`).
   /// - Returns: The resulting mode
   /// - Throws: POSIXErrno if string is not a valid mode
-  public init(parsing string: String, applyingTo base: FileMode = FileMode(0)) throws(POSIXErrno) {
+  public init(parsing string: String, applyingTo base: Self = Self(rawValue: 0)) throws(POSIXErrno) {
     errno = 0
     guard let set = setmode(string) else {
       throw POSIXErrno(errno, fn: "setmode")
     }
     defer { free(set) }
-    self.init(getmode(set, base.rawValue))
+    self.init(rawValue: getmode(set, base.rawValue))
   }
 }
