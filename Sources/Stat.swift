@@ -64,9 +64,14 @@ public struct FileMode : Equatable, Hashable {
     return FileMode(Darwin.umask(self.rawValue))
   }
   
-  @available(macOS 27.0, *)
   public static var umask : FileMode {
-    return FileMode(getumask())
+    if #available(anyAppleOS 27.0, *) {
+      return FileMode(getumask())
+    } else {
+      let m = Darwin.umask(0)
+      Darwin.umask(m)
+      return FileMode(m)
+    }
   }
 }
 
