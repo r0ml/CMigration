@@ -317,9 +317,9 @@ public struct POSIXErrno: Error, CustomStringConvertible, CustomDebugStringConve
   /// The `errno` code from the failed POSIX call.
   public let code: Int32
   /// The name of the function that failed, if provided.
-  public let function : String?
+  public var function : String?
   /// Additional context about why the failure occurred, if provided.
-  public let reason : String?
+  public var reason : String?
 
   /// Creates a `POSIXErrno` from the given error code.
   ///
@@ -327,7 +327,7 @@ public struct POSIXErrno: Error, CustomStringConvertible, CustomDebugStringConve
   ///   - code: The `errno` value. Defaults to the current `errno`.
   ///   - fn: The name of the failing function. Optional.
   ///   - reason: Additional context. Optional.
-  public init(_ code: Int32 = errno, fn: String? = nil, reason: String? = nil) {
+  public init(_ code: Int32 = Darwin.errno, fn: String? = nil, reason: String? = nil) {
     self.code = code
     self.function = fn
     self.reason = reason
@@ -337,6 +337,15 @@ public struct POSIXErrno: Error, CustomStringConvertible, CustomDebugStringConve
     self.code = code.rawValue
     self.function = fn
     self.reason = reason
+  }
+  
+  public var errno : Errno { get {
+    Errno(rawValue: self.code)
+  }}
+  
+  public mutating func with(fn: String? = nil, reason : String? = nil) {
+    if let s = reason { self.reason = s }
+    if let s = fn { self.function = s }
   }
   
   /// A human-readable description combining the function name, reason, and `strerror` text.

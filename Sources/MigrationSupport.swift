@@ -184,7 +184,8 @@ public extension ShellCommand {
 ///   - a: The exit code.
 ///   - b: An optional context string prepended to the `strerror` description.
 /// - Returns: Never returns.
- func err(_ a : Int, _ b : String?) -> Never {
+ /*
+  func err(_ a : Int, _ b : String?) -> Never {
   let cc = programName
   let e = String(cString: strerror(errno))
    var j = FileDescriptor.standardError
@@ -195,7 +196,8 @@ public extension ShellCommand {
   }
   exit(Int32(a))
 }
-
+*/
+  
 /// Prints a warning message to standard error without exiting.
 /// The message is prefixed with the program's `basename`.
 /// - Parameter b: The warning message.
