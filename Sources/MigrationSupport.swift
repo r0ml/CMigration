@@ -205,6 +205,9 @@ public func warn(_ b : String) {
 }
 */
 
+  public func warnc(_ e : POSIXErrno, _ b : String) {
+    warnc(Errno(rawValue: e.code), b)
+  }
   public func warnc(_ e : Errno, _ b : String) {
     let m = String(cString: strerror(e.rawValue))
     let mx = "\(programName): \(b): \(m)"
