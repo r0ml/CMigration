@@ -150,9 +150,9 @@ public extension ShellCommand {
 ///   - a: The exit code.
 ///   - b: The error message to print.
 /// - Returns: Never returns.
-public func errx(_ a : Int, _ b : String) -> Never {
-  fputs(basename(CommandLine.unsafeArgv[0]), stderr)
-  fputs(": \(b)\n", stderr)
+ func errx(_ a : Int, _ b : String) -> Never {
+   var j = FileDescriptor.standardError
+   print("\(programName): \(b)\n", to: &j)
   exit(Int32(a))
 }
 
@@ -162,36 +162,32 @@ public func errx(_ a : Int, _ b : String) -> Never {
 ///   - a: The exit code.
 ///   - b: An optional context string prepended to the `strerror` description.
 /// - Returns: Never returns.
-public func err(_ a : Int, _ b : String?) -> Never {
-  let c = basename(CommandLine.unsafeArgv[0])
-  let cc = c == nil ? "" : "\(String(cString: c!)): "
+ func err(_ a : Int, _ b : String?) -> Never {
+  let cc = programName
   let e = String(cString: strerror(errno))
+   var j = FileDescriptor.standardError
   if let b {
-    fputs("\(cc)\(b): \(e)\n", stderr)
+    print("\(cc)\(b): \(e)", to: &j)
   } else {
-    fputs("\(cc)\(e)\n", stderr)
+    print("\(cc)\(e)", to: &j)
   }
   exit(Int32(a))
 }
 
 /// Prints a warning message to standard error without exiting.
-///
 /// The message is prefixed with the program's `basename`.
-///
 /// - Parameter b: The warning message.
-public func warnx(_ b : String) {
-  fputs(basename(CommandLine.unsafeArgv[0]), stderr)
-  fputs(": \(b)\n", stderr)
+func warnx(_ b : String) {
+  let mx = "\(programName): \(b)"
+  var j = FileDescriptor.standardError
+  print(mx, to: &j)
 }
 
 /// Prints a warning message and the POSIX `strerror` description to standard error without exiting.
-///
 /// - Parameter b: The warning context string.
-public func warn(_ b : String) {
-  let e = String(cString: strerror(errno))
-  fputs(basename(CommandLine.unsafeArgv[0]), stderr)
-  fputs(": \(b): \(e)\n", stderr)
-}
+  func warn(_ b : String) {
+    warnc(Errno(rawValue: errno), b)
+  }
 
 /// Prints a warning message and the `strerror` description for the given code to standard error without exiting.
 ///
@@ -205,10 +201,10 @@ public func warn(_ b : String) {
 }
 */
 
-  public func warnc(_ e : POSIXErrno, _ b : String) {
+  func warnc(_ e : POSIXErrno, _ b : String) {
     warnc(Errno(rawValue: e.code), b)
   }
-  public func warnc(_ e : Errno, _ b : String) {
+  func warnc(_ e : Errno, _ b : String) {
     let m = String(cString: strerror(e.rawValue))
     let mx = "\(programName): \(b): \(m)"
     var j = FileDescriptor.standardError
