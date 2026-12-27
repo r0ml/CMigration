@@ -111,6 +111,7 @@ public extension ShellCommand {
     String(cString: getprogname()!)
   }
 }
+  
 
 /// Terminates the process with the given exit status, running the C library's exit handlers
 /// (`atexit`, flushing C `stdout`).  Nothing buffered in a ``FileStream`` is written.
@@ -138,6 +139,8 @@ public func onExit(_ handler: @escaping @Sendable () -> Void) {
     }
   }
 }
+
+public extension ShellCommand {
 
 /// Prints a formatted error message to standard error and exits with the given code.
 ///
@@ -195,12 +198,21 @@ public func warn(_ b : String) {
 /// - Parameters:
 ///   - cod: The `errno` code to describe.
 ///   - b: The warning context string.
-public func warnc(_ cod : Int32, _ b : String) {
+/*public func warnc(_ cod : Int32, _ b : String) {
   let e = String(cString: strerror(cod))
   fputs(basename(CommandLine.unsafeArgv[0]), stderr)
   fputs(": \(b): \(e)\n", stderr)
 }
+*/
 
+  public func warnc(_ e : Errno, _ b : String) {
+    let m = String(cString: strerror(e.rawValue))
+    let mx = "\(programName): \(b): \(m)"
+    var j = FileDescriptor.standardError
+    print(mx, to: &j)
+  }
+}
+  
 /// Helpers for constructing a `Character` from a raw byte value.
 extension Character {
   /// Creates a `Character` from a signed byte, or returns `nil` if the input is `nil`.
