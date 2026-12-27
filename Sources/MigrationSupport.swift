@@ -40,6 +40,21 @@ public struct CmdErr : Error {
     self.code = code
     self.message = message
   }
+  
+  public init(_ code : Int, errno: Int) {
+    self.init(code, errno: Errno(rawValue: CInt(errno)))
+  }
+  
+  public init(_ code : Int, errno message : Errno) {
+    self.code = code
+    self.message = message.description
+  }
+  
+  public init(_ code : Int, errno message : POSIXErrno) {
+    self.code = code
+    self.message = message.localizedDescription
+    
+  }
 }
 
 /// A protocol that models a POSIX-style shell command with option parsing and execution.
@@ -110,8 +125,14 @@ public extension ShellCommand {
   var programName : String {
     String(cString: getprogname()!)
   }
+  
 }
   
+/// The name of the running program, obtained from `getprogname(3)`.
+public var programName : String {
+  String(cString: getprogname()!)
+}
+
 
 /// Terminates the process with the given exit status, running the C library's exit handlers
 /// (`atexit`, flushing C `stdout`).  Nothing buffered in a ``FileStream`` is written.
@@ -150,12 +171,13 @@ public extension ShellCommand {
 ///   - a: The exit code.
 ///   - b: The error message to print.
 /// - Returns: Never returns.
- func errx(_ a : Int, _ b : String) -> Never {
+/* func errx(_ a : Int, _ b : String) -> Never {
    var j = FileDescriptor.standardError
    print("\(programName): \(b)\n", to: &j)
   exit(Int32(a))
 }
-
+*/
+  
 /// Prints an error message and the POSIX `strerror` description to standard error, then exits.
 ///
 /// - Parameters:

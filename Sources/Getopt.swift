@@ -181,9 +181,8 @@ public class BSDGetopt_long {
   /// The portion of the current argument that has not yet been consumed.
   var place = ""
 
-  /// The program name used to prefix error messages.
-  private var progname: String { String(cString: getprogname()) }
-
+  let progname = programName
+  
   /// Creates a `BSDGetopt_long` parser.
   ///
   /// - Parameters:
@@ -627,9 +626,6 @@ public class BSDGetopt {
   /// The portion of the current argument token not yet consumed.
   var place = ""
 
-  /// The program name, taken from `argv[0]`.
-  let PROGNAME = String(cString: getprogname())
-
   /// Creates a `BSDGetopt` parser.
   ///
   /// - Parameters:
@@ -701,7 +697,7 @@ public class BSDGetopt {
         nargv.removeFirst()
       }
       if ostr.first != ":" {
-        throw CmdErr(1, "\(PROGNAME): illegal option -- \(optopt)")
+        throw CmdErr(1, "\(programName): illegal option -- \(optopt)")
       }
       return ("?", "") // leading colon -- report '?' quietly, don't fall through
     }
@@ -735,7 +731,7 @@ public class BSDGetopt {
         if gnuopt {
           optarg = ""
         } else {
-          throw CmdErr(1, "\(PROGNAME): option requires an argument -- \(optopt)")
+          throw CmdErr(1, "\(programName): option requires an argument -- \(optopt)")
         }
       }
       place = ""
