@@ -343,10 +343,8 @@ public struct POSIXErrno: Error, CustomStringConvertible, CustomDebugStringConve
     Errno(rawValue: self.code)
   }}
   
-  @discardableResult public mutating func with(fn: String? = nil, reason : String? = nil) -> Self {
-    if let s = reason { self.reason = s }
-    if let s = fn { self.function = s }
-    return self
+  public func with(fn: String? = nil, reason : String? = nil) -> POSIXErrno {
+    return POSIXErrno(code, fn: fn ?? function, reason: reason ?? self.reason)
   }
   
   /// A human-readable description combining the function name, reason, and `strerror` text.
