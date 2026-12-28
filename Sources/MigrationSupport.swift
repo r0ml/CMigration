@@ -106,7 +106,7 @@ public extension ShellCommand {
       options = try await parseOptions()
     } catch(let e) {
       var fh = FileDescriptor.standardError
-      if (!e.message.isEmpty) { print("\(programName): \(e.message)", to: &fh) }
+      if (!e.message.isEmpty) { print("\(e.message)", to: &fh) }
       print(usage, to: &fh) 
       return Int32(e.code)
     }
