@@ -161,7 +161,6 @@ public func onExit(_ handler: @escaping @Sendable () -> Void) {
   }
 }
 
-public extension ShellCommand {
 
 /// Prints a formatted error message to standard error and exits with the given code.
 ///
@@ -197,39 +196,51 @@ public extension ShellCommand {
   exit(Int32(a))
 }
 */
-  
+ 
 /// Prints a warning message to standard error without exiting.
 /// The message is prefixed with the program's `basename`.
 /// - Parameter b: The warning message.
-func warnx(_ b : String) {
+public func gwarnx(_ b : String) {
   let mx = "\(programName): \(b)"
   var j = FileDescriptor.standardError
   print(mx, to: &j)
 }
 
-/// Prints a warning message and the POSIX `strerror` description to standard error without exiting.
-/// - Parameter b: The warning context string.
+public extension ShellCommand {
+  
+  /// Prints a warning message to standard error without exiting.
+  /// The message is prefixed with the program's `basename`.
+  /// - Parameter b: The warning message.
+  func warnx(_ b : String) {
+    let mx = "\(programName): \(b)"
+    var j = FileDescriptor.standardError
+    print(mx, to: &j)
+  }
+  
+  /// Prints a warning message and the POSIX `strerror` description to standard error without exiting.
+  /// - Parameter b: The warning context string.
   func warn(_ b : String) {
-    warnc(Errno(rawValue: errno), b)
+    warnc(Errno.lastErrnoValue, b)
   }
-
-/// Prints a warning message and the `strerror` description for the given code to standard error without exiting.
-///
-/// - Parameters:
-///   - cod: The `errno` code to describe.
-///   - b: The warning context string.
-/*public func warnc(_ cod : Int32, _ b : String) {
-  let e = String(cString: strerror(cod))
-  fputs(basename(CommandLine.unsafeArgv[0]), stderr)
-  fputs(": \(b): \(e)\n", stderr)
-}
-*/
-
+  
+  /// Prints a warning message and the `strerror` description for the given code to standard error without exiting.
+  ///
+  /// - Parameters:
+  ///   - cod: The `errno` code to describe.
+  ///   - b: The warning context string.
+  /*public func warnc(_ cod : Int32, _ b : String) {
+   let e = String(cString: strerror(cod))
+   fputs(basename(CommandLine.unsafeArgv[0]), stderr)
+   fputs(": \(b): \(e)\n", stderr)
+   }
+   */
+  
   func warnc(_ e : POSIXErrno, _ b : String) {
-    warnc(Errno(rawValue: e.code), b)
+    warnc(e.errno, b)
   }
+  
   func warnc(_ e : Errno, _ b : String) {
-    let m = String(cString: strerror(e.rawValue))
+    let m = e.description
     let mx = "\(programName): \(b): \(m)"
     var j = FileDescriptor.standardError
     print(mx, to: &j)
