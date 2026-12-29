@@ -339,13 +339,13 @@ public class BSDGetopt_long {
     }
     if !exact_match && second_partial_match {
       // ambiguous abbreviation
-      throw CmdErr(1, "\(progname): option `\(current_dash)\(current_key)' is ambiguous")
+      throw CmdErr(1, "\(progname): option `\(current_dash)\(current_key)' is ambiguous", showUsage: true)
     }
 
     if match != -1 { // option found
       if let _ = has_equal, long_options[match].has_arg == .no_argument {
         throw CmdErr(
-          1, "\(progname): option `\(current_dash)\(current_key)' doesn't allow an argument")
+          1, "\(progname): option `\(current_dash)\(current_key)' doesn't allow an argument", showUsage: true)
       }
       if long_options[match].has_arg == .required_argument
         || long_options[match].has_arg == .optional_argument
@@ -355,7 +355,7 @@ public class BSDGetopt_long {
         } else if long_options[match].has_arg == .required_argument {
           // optional argument doesn't use next nargv
           if optind >= nargv.count {
-            throw CmdErr(1, "\(progname): option `\(current_dash)\(current_key)' requires an argument")
+            throw CmdErr(1, "\(progname): option `\(current_dash)\(current_key)' requires an argument", showUsage: true)
           }
           optarg = nargv[optind]
           optind += 1
@@ -376,7 +376,7 @@ public class BSDGetopt_long {
         optind -= 1
         return nil
       }
-      throw CmdErr(1, "\(progname): unrecognized option `\(current_dash)\(cur_argv)'")
+      throw CmdErr(1, "\(progname): unrecognized option `\(current_dash)\(cur_argv)'", showUsage: true)
     }
 
     return (long_options[match].name, optarg)
@@ -497,7 +497,7 @@ public class BSDGetopt_long {
       if place.first == "-" {
         place.removeFirst() /* --foo long option */
         if place.isEmpty {
-          throw CmdErr(1, "\(progname): malformed option")
+          throw CmdErr(1, "\(progname): malformed option", showUsage: true)
         }
 
         dash_prefix = DD_PREFIX
@@ -541,7 +541,7 @@ public class BSDGetopt_long {
       }
       throw CmdErr( 1, posixly_correct ? 
                     "\(progname): illegal option -- \(optchar)"
-                    : "\(progname): invalid option -- \(optchar)")
+                    : "\(progname): invalid option -- \(optchar)", showUsage: true)
     }
     if optchar == "W" && oli2 == ";" {
       // -W long-option
@@ -551,7 +551,7 @@ public class BSDGetopt_long {
         optind += 1
         if optind >= nargv.count { // no arg
           place = ""
-          throw CmdErr(1, "\(progname): option requires an argument -- \(optchar)")
+          throw CmdErr(1, "\(progname): option requires an argument -- \(optchar)", showUsage: true)
         } else { // white space
           place = nargv[optind]
         }
@@ -574,7 +574,7 @@ public class BSDGetopt_long {
         if optind >= nargv.count { // no arg
           place = ""
 
-          throw CmdErr(1, "\(progname): option requires an argument -- \(optchar)")
+          throw CmdErr(1, "\(progname): option requires an argument -- \(optchar)", showUsage: true)
         } else {
           optarg = nargv[optind]
         }
@@ -697,7 +697,7 @@ public class BSDGetopt {
         nargv.removeFirst()
       }
       if ostr.first != ":" {
-        throw CmdErr(1, "\(programName): illegal option -- \(optopt)")
+        throw CmdErr(1, "\(programName): illegal option -- \(optopt)", showUsage: true)
       }
       return ("?", "") // leading colon -- report '?' quietly, don't fall through
     }
@@ -731,7 +731,7 @@ public class BSDGetopt {
         if gnuopt {
           optarg = ""
         } else {
-          throw CmdErr(1, "\(programName): option requires an argument -- \(optopt)")
+          throw CmdErr(1, "\(programName): option requires an argument -- \(optopt)", showUsage: true)
         }
       }
       place = ""
