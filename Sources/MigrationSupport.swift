@@ -103,14 +103,6 @@ public extension ShellCommand {
   mutating func main() async -> Int32 {
     do {
       options = try await parseOptions()
-    } catch(let e) {
-      var fh = FileDescriptor.standardError
-      if (!e.message.isEmpty) { print("\(e.message)", to: &fh) }
-      if e.showUsage { print(usage, to: &fh)  }
-      return Int32(e.code)
-    }
-    
-    do {
       try await runCommand()
       return 0
     } catch(let e) {
