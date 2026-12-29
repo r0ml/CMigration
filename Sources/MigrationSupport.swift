@@ -108,6 +108,7 @@ public extension ShellCommand {
     } catch(let e) {
       var fh = FileDescriptor.standardError
       if (!e.message.isEmpty) { print("\(programName): \(e.message)", to: &fh) }
+      if e.showUsage { print(usage, to: &fh) }
       return Int32(e.code)
     }
   }
