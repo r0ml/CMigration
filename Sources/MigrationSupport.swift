@@ -30,30 +30,29 @@ public struct CmdErr : Error {
   public var code : Int
   /// A human-readable description of the error, written to standard error before exiting.
   public var message : String
+  public var showUsage : Bool
   
   /// Creates a `CmdErr` with the given exit code and message.
   ///
   /// - Parameters:
   ///   - code: The exit code.
   ///   - message: A description of the error. Defaults to an empty string.
-  public init(_ code : Int, _ message : String = "") {
+  public init(_ code : Int, _ message : String = "", showUsage : Bool = false) {
     self.code = code
     self.message = message
+    self.showUsage = showUsage
   }
   
-  public init(_ code : Int, errno: Int) {
-    self.init(code, errno: Errno(rawValue: CInt(errno)))
-  }
-  
-  public init(_ code : Int, errno message : Errno) {
+  public init(_ code : Int, errno message : Errno, showUsage : Bool = false ) {
     self.code = code
     self.message = message.description
+    self.showUsage = showUsage
   }
   
-  public init(_ code : Int, errno message : POSIXErrno) {
+  public init(_ code : Int, errno message : POSIXErrno, showUsage : Bool = false) {
     self.code = code
     self.message = message.localizedDescription
-    
+    self.showUsage = showUsage
   }
 }
 
@@ -107,7 +106,7 @@ public extension ShellCommand {
     } catch(let e) {
       var fh = FileDescriptor.standardError
       if (!e.message.isEmpty) { print("\(e.message)", to: &fh) }
-      print(usage, to: &fh) 
+      if e.showUsage { print(usage, to: &fh)  }
       return Int32(e.code)
     }
     
