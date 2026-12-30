@@ -201,10 +201,14 @@ public func gwarnx(_ b : String) {
 /// Prints a warning message and the POSIX `strerror` description to standard error without exiting.
 /// - Parameter b: The warning context string.
 public func gwarn(_ b : String) {
-  let m = Errno.lastErrnoValue.description
+  let m = Errno.current.description
   let mx = "\(programName): \(b): \(m)"
   var j = FileDescriptor.standardError
   print(mx, to: &j)
+}
+
+public extension Errno {
+  static var current : Errno { get { Errno(rawValue: errno) } }
 }
 
 public extension ShellCommand {
@@ -221,7 +225,7 @@ public extension ShellCommand {
   /// Prints a warning message and the POSIX `strerror` description to standard error without exiting.
   /// - Parameter b: The warning context string.
   func warn(_ b : String) {
-    warnc(Errno.lastErrnoValue, b)
+    warnc(Errno.current, b)
   }
   
   /// Prints a warning message and the `strerror` description for the given code to standard error without exiting.
