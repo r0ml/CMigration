@@ -60,21 +60,28 @@ public struct FileMode : Equatable, Hashable {
   public var rawValue: mode_t
   public init(_ d : mode_t) { self.rawValue = d }
   
-  @discardableResult public func setUmask() -> FileMode {
-    return FileMode(Darwin.umask(self.rawValue))
-  }
-  
-  public static var umask : FileMode {
-    if #available(anyAppleOS 27.0, *) {
-      return FileMode(getumask())
-    } else {
-      let m = Darwin.umask(0)
-      Darwin.umask(m)
-      return FileMode(m)
+  /*  @discardableResult public func setUmask() -> FileMode {
+   return FileMode(Darwin.umask(self.rawValue))
+   }
+   */
+}
+
+public extension FilePermissions {
+  static var umask : FilePermissions {
+    get {
+      if #available(anyAppleOS 27.0, *) {
+        return FilePermissions(rawValue: getumask())
+      } else {
+        let m = Darwin.umask(0)
+        Darwin.umask(m)
+        return FilePermissions(rawValue: m)
+      }
+    }
+    set {
+      Darwin.umask(newValue.rawValue)
     }
   }
 }
-
 
 /// A Swift value type wrapping the `stat(2)` structure returned by the kernel.
 /// Obsolete in macOS 27.0 when Swift System added Stat
