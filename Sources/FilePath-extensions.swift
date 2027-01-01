@@ -476,7 +476,7 @@ public extension FilePath {
   }
   
   func createFile(withString: String, permissions: FilePermissions? = nil) throws(POSIXErrno) {
-    try createFile(withData: Array(withData.utf8), permissions: permissions)
+    try createFile(withData: Array(withString.utf8), permissions: permissions)
   }
   
   func createFile(withData: [UInt8], permissions: FilePermissions? = nil) throws(POSIXErrno) {
