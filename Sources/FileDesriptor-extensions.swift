@@ -198,7 +198,7 @@ public extension FileDescriptor {
   ///
   /// - Parameter bytes: The bytes to write.
   /// - Throws: `Errno` on I/O error, or ``POSIXErrno`` if the write returns zero unexpectedly.
-  func writeAllBytes(_ bytes: [UInt8]) throws {
+  func writeAllBytes(_ bytes: [UInt8]) throws(POSIXErrno) {
     var written = 0
     while written < bytes.count {
       let n: Int
@@ -207,11 +207,13 @@ public extension FileDescriptor {
           let base = rawBuf.bindMemory(to: UInt8.self).baseAddress!
           let ptr = base.advanced(by: written)
           let remaining = bytes.count - written
-          return try write(UnsafeRawBufferPointer(start: ptr, count: remaining))
+          return try write(UnsafeRawBufferPointer(start: ptr, count: remaining), retryOnInterrupt: true)
         }
       } catch let e as Errno {
         if e == .interrupted { continue }
-        throw e
+        throw POSIXErrno(e)
+      } catch {
+        throw POSIXErrno(Errno.ioError, reason: error.localizedDescription)
       }
       if n == 0 {
         throw POSIXErrno(EPIPE, fn: "write")

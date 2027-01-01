@@ -474,6 +474,22 @@ public extension FilePath {
     if r == -1 && errno != 0 { throw POSIXErrno(fn: "pathconf") }
     return r
   }
+  
+  func createFile(withData: String, permissions: FilePermissions? = nil) throws(POSIXErrno) {
+    try createFile(withData: Array(withData.utf8), permissions: permissions)
+  }
+  
+  func createFile(withData: [UInt8], permissions: FilePermissions? = nil) throws(POSIXErrno) {
+    var k : FileDescriptor
+    do {
+      k = try FileDescriptor.open(self.string, .readWrite, options: [.create, .truncate], permissions: permissions)
+    } catch( let e as Errno) {
+      throw POSIXErrno(e)
+    } catch {
+      throw POSIXErrno(.ioError, reason: error.localizedDescription)
+    }
+    try k.writeAllBytes(withData)
+  }
 
 }
 
