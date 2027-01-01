@@ -482,7 +482,7 @@ public extension FilePath {
   func createFile(withData: [UInt8], permissions: FilePermissions? = nil) throws(POSIXErrno) {
     var k : FileDescriptor
     do {
-      k = try FileDescriptor.open(self.string, .readWrite, options: [.create, .truncate], permissions: permissions)
+      k = try FileDescriptor.open(self.string, .readWrite, options: [.create, .truncate], permissions: permissions ?? FilePermissions.ownerReadWriteExecute)
     } catch( let e as Errno) {
       throw POSIXErrno(e)
     } catch {
