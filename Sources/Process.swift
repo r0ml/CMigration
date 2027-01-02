@@ -111,7 +111,7 @@ public struct Environment {
       if Darwin.getcwd(&buffer, buffer.count) != nil {
         return FilePath(platformString: buffer)
       }
-      guard errno == ERANGE else { throw POSIXErrno(fn: "getcwd") }
+      guard errno == ERANGE else { throw POSIXErrno(reason: String(platformString: buffer) ) } // fn: "getcwd"
       size *= 2
     }
   }
